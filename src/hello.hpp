@@ -10,16 +10,3 @@
 //
 // [[Rcpp::export]]
 Eigen::MatrixXd rcppeigen_hello_world();
-
-//` rcppeigen_linear_regression
-// Eigen::VectorXd rcppeigen_linear_regression(
-//     const Eigen::MatrixXd& X,
-//     const Eigen::VectorXd& y
-// ) {
-//     // beta = (X'X)^(-1) X'y
-//     Eigen::MatrixXd XtX = X.transpose() * X;
-//     Eigen::MatrixXd XtX_inv = XtX.inverse();
-//     Eigen::VectorXd Xty = X.transpose() * y;
-//     Eigen::VectorXd beta = XtX_inv * Xty;
-//     return beta;
-// }
