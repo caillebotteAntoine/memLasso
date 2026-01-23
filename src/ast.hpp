@@ -10,6 +10,10 @@
 
 
 struct Context {
+
+  Context() : size(4) {}
+
+  int size; // common size of vectors
   std::unordered_map<std::string, Eigen::VectorXd> params;
   std::unordered_map<std::string, Eigen::VectorXd> data;
 };
@@ -20,7 +24,7 @@ void print_context(const Context& ctx)
   for (const auto& p : ctx.params) {
     Rcpp::Rcout << "  " << p.first << " : " << p.second.transpose() << std::endl;
   }
-  Rcpp::Rcout << "Data:" << std::endl;
+  Rcpp::Rcout << "Data (" << ctx.size << "):" << std::endl;
   for (const auto& d : ctx.data) {
     Rcpp::Rcout << "  " << d.first << " : " << d.second.transpose() << std::endl;
   }
@@ -31,32 +35,32 @@ struct Node {
   int id;
   
   Node();
-  virtual double eval(const Context& ctx) const = 0;
+  virtual Eigen::VectorXd eval(const Context& ctx) const = 0;
   virtual ~Node() {}
 };
 
 int Node::node_count = 0;
 
 struct Constant : Node {
-  Eigen::VectorXd value;
-  Constant(Eigen::VectorXd v) : value(v) {}
-  double eval(const Context&) const override {
+  double value;
+  Constant(double v) : value(v) {}
+  Eigen::VectorXd eval(const Context& ctx) const override {
 
-    Rcpp::Rcout << value.transpose() << "(" << id << ")" << std::endl;
+    // Rcpp::Rcout << value << "(" << id << ")" << std::endl;
     
-    return value[0];
+    return Eigen::VectorXd::Constant(ctx.size, value);
   }
 };
 struct Variable : Node {
   std::string name;
   Variable(const std::string& n) : name(n) {}
 
-  double eval(const Context& ctx) const override {
+  Eigen::VectorXd eval(const Context& ctx) const override {
     // TODO : remove check for performance
     if (ctx.params.count(name))
-      return ctx.params.at(name)[0];
+      return ctx.params.at(name);
     if (ctx.data.count(name))
-      return ctx.data.at(name)[0];
+      return ctx.data.at(name);
     throw std::runtime_error("Unknown variable: " + name);
   }
 };
@@ -66,50 +70,69 @@ struct Add : Node {
 
   Add(Node* l, Node* r) : left(l), right(r) {}
 
-  double eval(const Context& ctx) const override {
-    double left_val = left->eval(ctx);
-    double right_val = right->eval(ctx);
+  Eigen::VectorXd eval(const Context& ctx) const override {
+    Eigen::VectorXd left_val = left->eval(ctx);
+    Eigen::VectorXd right_val = right->eval(ctx);
     
-    Rcpp::Rcout << left_val << "(" << left->id << ") + ";
-    Rcpp::Rcout << right_val << "(" << right->id << ")" << std::endl;
+    // Rcpp::Rcout << left_val.transpose() << "(" << left->id << ") + ";
+    // Rcpp::Rcout << right_val.transpose() << "(" << right->id << ")" << std::endl;
 
     return left_val + right_val;
   }
 };
+struct Sub : Node {
+  Node* left;
+  Node* right;
 
-// struct Mul : Node {
-//   Node* left;
-//   Node* right;
+  Sub(Node* l, Node* r) : left(l), right(r) {}
+  Eigen::VectorXd eval(const Context& ctx) const override {
+    Eigen::VectorXd left_val = left->eval(ctx);
+    Eigen::VectorXd right_val = right->eval(ctx);
+    
+    // Rcpp::Rcout << left_val.transpose() << "(" << left->id << ") - ";
+    // Rcpp::Rcout << right_val.transpose() << "(" << right->id << ")" << std::endl;
 
-//   Mul(Node* l, Node* r) : left(l), right(r) {}
+    return left_val - right_val;
+  }
+};
 
-//   double eval(const Context& ctx) const override {
-//     Eigen::VectorXd left_val = left->eval(ctx);
-//     Eigen::VectorXd right_val = right->eval(ctx);
+struct Mul : Node {
+  Node* left;
+  Node* right;
 
-//     Rcpp::Rcout << left_val << "(" << left->id << ") * ";
-//     Rcpp::Rcout << right_val << "(" << right->id << ")" << std::endl;
+  Mul(Node* l, Node* r) : left(l), right(r) {}
+  
+  Eigen::VectorXd eval(const Context& ctx) const override {
+    Eigen::VectorXd left_val = left->eval(ctx);
+    Eigen::VectorXd right_val = right->eval(ctx);
+    
+    // Rcpp::Rcout << left_val.transpose() << "(" << left->id << ") * ";
+    // Rcpp::Rcout << right_val.transpose() << "(" << right->id << ")" << std::endl;
 
-//     return left_val * right_val;
-//   }
-// };
+    return left_val * right_val;
+  }
+};
 
-// struct Sub : Node {
-//   Node* left;
-//   Node* right;
+struct Div : Node {
+  Node* left;
+  Node* right;
 
-//   Sub(Node* l, Node* r) : left(l), right(r) {}
+  Div(Node* l, Node* r) : left(l), right(r) {}
+  
+  Eigen::VectorXd eval(const Context& ctx) const override {
+    Eigen::VectorXd left_val = left->eval(ctx);
+    Eigen::VectorXd right_val = right->eval(ctx);
+    
+    // Rcpp::Rcout << left_val.transpose() << "(" << left->id << ") / ";
+    // Rcpp::Rcout << right_val.transpose() << "(" << right->id << ")" << std::endl;
 
-//   double eval(const Context& ctx) const override {
-//     Eigen::VectorXd left_val = left->eval(ctx);
-//     Eigen::VectorXd right_val = right->eval(ctx);
+    return left_val.cwiseQuotient(right_val);
+  }
+};
 
-//     Rcpp::Rcout << left_val << "(" << left->id << ") - ";
-//     Rcpp::Rcout << right_val << "(" << right->id << ")" << std::endl;
 
-//     return left_val - right_val;
-//   }
-// };
+
+
 
 // struct Pow : Node {
 //   Node* base;
@@ -120,10 +143,10 @@ struct Add : Node {
 //   double eval(const Context& ctx) const override {
 //     Eigen::VectorXd base_val = base->eval(ctx);
 
-//     Rcpp::Rcout << base_val << "(" << base->id << ") ^ ";
-//     Rcpp::Rcout << power << std::endl;
+//     //Rcpp::Rcout << base_val << "(" << base->id << ") ^ ";
+//     //Rcpp::Rcout << power << std::endl;
 
-//     return std::pow(base_val, power);
+//     return Eigen::pow(base_val, power);
 //   }
 // };
 
