@@ -19,7 +19,7 @@ n <- 100*8
 b0 <- rep(1,n)
 b1 <- rep(2,n)
 y  <- b0 + b1 * 2
-model_expr <- quote( y / (b0 - b1 * 2 + 1) ) #- b0 - b1 * 2 )
+model_expr <- quote( log(y / (1+ b0 * exp(-b1)) ))
 as.list(model_expr)
 as.list(model_expr[[3]])
 as.list(model_expr[[3]][[2]])
@@ -31,7 +31,7 @@ as.list(model_expr[[3]][[2]][[2]])
 f <- function()
 {
   for(i in 1:10000)
-    out <- y / (b0 - b1 * 2 + 1)
+    out <- log(y / (1+ b0 * exp(-b1)))
   return(NULL)
 }
 
@@ -47,9 +47,17 @@ fcpp <- function(){
 
 }
 
+cat(
+  eval(model_expr)[1],
+  optimize_dsl(
+    expr   = model_expr,
+    data = list(y = y),
+    params = list(b0 = b0, b1 = b1),
+    n_iter = 1
+  )[1]
+)
 
-
-microbenchmark::microbenchmark(f(), fcpp(), times = 1000)
+microbenchmark::microbenchmark(f(), fcpp(), times = 10)
 
 
 rcppeigen_hello_world()

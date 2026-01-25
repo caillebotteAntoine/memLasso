@@ -96,6 +96,16 @@ struct Sub : Node {
   }
 };
 
+struct Neg : Node {
+  Node* child;
+
+  Neg(Node* c) : child(c) {}
+  Eigen::VectorXd eval(const Context& ctx) const override {
+    Eigen::VectorXd child_val = child->eval(ctx);
+    return -child_val;
+  }
+};
+
 struct Mul : Node {
   Node* left;
   Node* right;
@@ -109,7 +119,8 @@ struct Mul : Node {
     // Rcpp::Rcout << left_val.transpose() << "(" << left->id << ") * ";
     // Rcpp::Rcout << right_val.transpose() << "(" << right->id << ")" << std::endl;
 
-    return left_val * right_val;
+    auto output = left_val.array() * right_val.array();// Hadamard
+    return output.matrix();
   }
 };
 
@@ -125,8 +136,38 @@ struct Div : Node {
     
     // Rcpp::Rcout << left_val.transpose() << "(" << left->id << ") / ";
     // Rcpp::Rcout << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    auto output = left_val.array() / right_val.array();
+    return output.matrix();
+  }
+};
 
-    return left_val.cwiseQuotient(right_val);
+
+struct Exp : Node {
+  Node* child;
+
+  Exp(Node* c) : child(c) {}
+  
+  Eigen::VectorXd eval(const Context& ctx) const override {
+    Eigen::VectorXd child_val = child->eval(ctx);
+
+    auto output = child_val.array().exp();
+    return output.matrix();
+  }
+};
+
+
+
+
+struct Log : Node {
+  Node* child;
+
+  Log(Node* c) : child(c) {}
+  
+  Eigen::VectorXd eval(const Context& ctx) const override {
+    Eigen::VectorXd child_val = child->eval(ctx);
+
+    auto output = child_val.array().log();
+    return output.matrix();
   }
 };
 

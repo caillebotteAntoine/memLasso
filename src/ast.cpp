@@ -2,6 +2,23 @@
 #include "ast.hpp"
 using namespace Rcpp;
 
+#include <functional>
+
+using UnaryBuilder  = std::function<Node*(Node*)>;
+using BinaryBuilder = std::function<Node*(Node*, Node*)>;
+
+std::unordered_map<std::string, UnaryBuilder> unary_ops = {
+  {"exp", [](Node* a){ return new Exp(a); }},
+  {"log", [](Node* a){ return new Log(a); }}
+};
+
+std::unordered_map<std::string, BinaryBuilder> binary_ops = {
+  {"+", [](Node* a, Node* b){ return new Add(a,b); }},
+  {"*", [](Node* a, Node* b){ return new Mul(a,b); }},
+  {"/", [](Node* a, Node* b){ return new Div(a,b); }}
+};
+
+
 Node::Node() : id(node_count++) {}
 
 Node* parse_expr(SEXP expr) {
@@ -24,34 +41,40 @@ Node* parse_expr(SEXP expr) {
     // extracting elements of the expression
     SEXP op = CAR(expr); // first element
     SEXP args = CDR(expr); // rest of the elements
-
+    int nargs = Rf_length(args);
     std::string opname = CHAR(PRINTNAME(op));
     // Rcpp::Rcout << "Processing LANGSXP expression : " << opname << std::endl;
 
     if (opname == "(")
       return parse_expr(CAR(args));
 
-    if (opname == "+")
-      return new Add(parse_expr(CAR(args)),
-                     parse_expr(CADR(args)));
+    // special case for '-' operator (unary and binary)
+    if (opname == "-") {
+      if (nargs == 1)
+        return new Neg(parse_expr(CAR(args)));
+      if (nargs == 2)
+        return new Sub(parse_expr(CAR(args)),
+                      parse_expr(CADR(args)));
+      stop("'-' expects 1 or 2 arguments");
+    }
 
-    if (opname == "*")
-      return new Mul(parse_expr(CAR(args)),
-                     parse_expr(CADR(args)));
+    // function calls - unary operators
+    if (unary_ops.count(opname)) {
+      if (nargs != 1)
+        stop("Unary operator " + opname + " expects 1 argument but got " + std::to_string(nargs));
+      return unary_ops[opname](parse_expr(CAR(args)));
+    }
 
-    if (opname == "/")
-      return new Div(parse_expr(CAR(args)),
-                     parse_expr(CADR(args)));
+    // binary operators
+    if (binary_ops.count(opname)) {
+      if (nargs != 2)
+        stop("Binary operator " + opname + " expects 2 arguments but got " + std::to_string(nargs));
+      return binary_ops[opname](
+        parse_expr(CAR(args)),
+        parse_expr(CADR(args)) // second element
+      );
+    }
 
-    if (opname == "-")
-      return new Sub(parse_expr(CAR(args)),
-                     parse_expr(CADR(args)));
-
-    // if (opname == "^") {
-    //   Node* base = parse_expr(CAR(args));
-    //   double p = REAL(CADR(args))[0];
-    //   return new Pow(base, p);
-    // }
     stop("Unsupported expression : " + opname);
 
   }
