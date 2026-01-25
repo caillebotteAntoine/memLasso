@@ -5,4 +5,4 @@ man/
 *.Rproj*
 .Rhistory
 .RData
-*RcppExports.cpp
+*RcppExports.*
