@@ -14,16 +14,23 @@ hello()
 do_it(3)
 
 
+data(trees)   # also used in help(lm)
+X <- as.matrix(cbind(const=1, trees[, c("Girth", "Height")]))
+y <- trees$Volume
+linear_regression(X, y, rep(0, 3), tol=1e-12)
+coef(lm(y ~ X - 1))  # for comparison
+
+
 set.seed(1)
 n <- 100*8
 b0 <- rep(1,n)
 b1 <- rep(2,n)
 y  <- b0 + b1 * 2
 model_expr <- quote( log(y / (1+ b0 * exp(-b1)) ))
-as.list(model_expr)
-as.list(model_expr[[3]])
-as.list(model_expr[[3]][[2]])
-as.list(model_expr[[3]][[2]][[2]])
+# as.list(model_expr)
+# as.list(model_expr[[3]])
+# as.list(model_expr[[3]][[2]])
+# as.list(model_expr[[3]][[2]][[2]])
 
 
 

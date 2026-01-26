@@ -1,6 +1,7 @@
-#' @useDynLib testDSLandAST, .registration = TRUE
+#' @useDynLib memLasso, .registration = TRUE
 #' @importFrom Rcpp sourceCpp
 #' @import RcppEigen
+#' @import RcppFastAD
 NULL
 
 #' Hello, world!

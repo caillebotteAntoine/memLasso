@@ -2,5 +2,6 @@
 
 export(hello)
 import(RcppEigen)
+import(RcppFastAD)
 importFrom(Rcpp,sourceCpp)
-useDynLib(testDSLandAST, .registration = TRUE)
+useDynLib(memLasso, .registration = TRUE)
