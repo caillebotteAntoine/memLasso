@@ -16,6 +16,7 @@
 
 #include <iostream>
 #include <Eigen/Dense>
+#include <fastad>
 #define console std::cout
 
 #endif // rstudio
@@ -28,15 +29,21 @@
 #include <cmath>
 
 
+using params_scalar = ad::VarView<double, ad::scl>;
+using params_vector = ad::VarView<double, ad::vec>;
+using const_matrix = ad::core::ConstantView<double, ad::mat>;
+using const_vector = ad::core::ConstantView<double, ad::vec>;
+
 struct Context {
 
-  Context(int s) : size(s) {}
+  //TODO : use id not string for performance
+  std::unordered_map<std::string, params_scalar> params_ld;
+  std::unordered_map<std::string, params_vector> params_hd;
 
-  int size; // common size of vectors
-  std::unordered_map<std::string, Eigen::VectorXd> params;
-  std::unordered_map<std::string, Eigen::VectorXd> data;
+  std::unordered_map<std::string, const_matrix> covariates;
+  std::unordered_map<std::string, const_vector> data;
 };
-
+/*
 void print_context(const Context& ctx);
 
 struct Node {
@@ -154,5 +161,7 @@ using BinaryBuilder = std::function<Node* (Node*, Node*)>;
 
 extern std::unordered_map<std::string, UnaryBuilder> unary_ops;
 extern std::unordered_map<std::string, BinaryBuilder> binary_ops;
+
+*/
 
 #endif // AST_H

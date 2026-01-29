@@ -2,7 +2,7 @@
 #include "ast.hpp"
 
 
-
+/*
 void print_context(const Context& ctx)
 {
     console << "Parameters:" << std::endl;
@@ -107,11 +107,15 @@ Eigen::VectorXd Log::eval(const Context& ctx) const  {
 
 extern std::unordered_map<std::string, UnaryBuilder> unary_ops = {
   {"exp", [](Node* a) { return new Exp(a); }},
-  {"log", [](Node* a) { return new Log(a); }}
+  {"log", [](Node* a) { return new Log(a); }},
+  {"neg", [](Node* a) { return new Neg(a); }}
 };
 
 extern std::unordered_map<std::string, BinaryBuilder> binary_ops = {
   {"+", [](Node* a, Node* b) { return new Add(a,b); }},
+  {"-", [](Node* a, Node* b) { return new Sub(a,b); }},
   {"*", [](Node* a, Node* b) { return new Mul(a,b); }},
   {"/", [](Node* a, Node* b) { return new Div(a,b); }}
 };
+
+*/
