@@ -1,85 +1,86 @@
 #pragma once
 #ifndef VHOLDER_H
 #define VHOLDER_H
-/*
-//#define rstudio
 
-#ifdef rstudio
-
-#include <Rcpp.h>
-// [[Rcpp::depends(RcppEigen)]]
-#include <RcppEigen.h>
-#define console Rcpp::Rcout;
-
-#else
-
-#include <iostream>
-//#include <Eigen/Dense>
-#include <fastad>
 #define console std::cout
 
-#endif // rstudio
+#include <autodiff/forward/real/eigen.hpp>
 
-#include <vector>
 
-*/
+std::vector<std::vector<int>>
+build_index_by_id(const std::vector<int>& id);
 
-//struct ValueHolder {
-//	ad::core::ConstantView<double, ad::mat> view;
-//
-//	ValueHolder(const double* begin,
-//				size_t rows,
-//				size_t cols) 
-//		: view(begin, rows, cols) 
-//	{};
-//
-//	void set_view(const double* begin,
-//				  size_t rows,
-//				  size_t cols) 
-//	{
-//		view = ad::core::ConstantView<double, ad::mat>(
-//			begin, rows, cols
-//		);
-//
-//	}
-//
-//	virtual ~ValueHolder() {};
-//
-//	virtual void next(const int i) = 0;
-//
-//};
+using realvec = autodiff::VectorXreal;
 
-/*
-//template<class ValueType>
-class ConstantHolder {//:  ValueHolder {
-	private:
-		Eigen::MatrixXd data;
-		Eigen::MatrixXd buffer;
-		std::vector<int> row_map;
-		ad::core::ConstantView<double, ad::mat> view;
+class ValueHolder {
+protected:
+	//Eigen::Map<Eigen::VectorXd> buffer;
+	Eigen::VectorXd buffer;
 
-	public :
-		ConstantHolder(Eigen::MatrixXd& d,
-					   const std::vector<int>& mapping)
-			: 
-			data(d), buffer(d.row(0)),
-			row_map(mapping),
-			view(buffer.data(), 1, buffer.cols())
-		{
-		}
+public:
+	ValueHolder()//Eigen::VectorXd& value)
+		:
+		//buffer(value.data(), value.size())
+		buffer(0)
+	{
+	};
+	virtual ~ValueHolder()
+	{
+	};
 
-		void next(const int i) {
-			assert(i >= 0 && i < row_map.size());
-			int data_row = row_map[i];
-			assert(data_row >= 0 && data_row < data.rows());
-			buffer = data.row(data_row);
-		}
-
-		const ad::core::ConstantView<double, ad::mat>& v() const {
-			return view;
-		}
+	virtual void next(const int i) = 0;
+	const Eigen::VectorXd& view() const { return buffer; }
 
 };
+
+template<class ValueType>
+class ConstantHolder : public ValueHolder
+{	
+};
+
+template<>
+class ConstantHolder<Eigen::VectorXd> : public ValueHolder {
+private:
+	std::vector <Eigen::VectorXd> data;
+	std::vector<int> row_map;
+
+public:
+	ConstantHolder(
+		//Eigen::VectorXd& value,
+		Eigen::VectorXd& d,
+		const std::vector<int>& mapping);
+
+	void next(const int i) override {
+		assert(i >= 0 && i < data.size());
+		buffer = data[i];
+	}
+
+};
+
+
+template<>
+class ConstantHolder<Eigen::MatrixXd> : public ValueHolder {
+private:
+	Eigen::MatrixXd data;
+
+public:
+	ConstantHolder(
+		//Eigen::VectorXd& value,
+		Eigen::MatrixXd& d)
+		:
+		//ValueHolder(),
+		data(d)
+	{
+		next(0);
+	}
+
+	void next(const int i) override {
+		assert(i >= 0 && i < data.rows());
+		buffer = data.row(i);
+	}
+
+};
+/*
 
 template <class ShapeType>
 class VariableHolder;

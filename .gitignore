@@ -10,6 +10,7 @@ man/
 
 # Visual Studio
 .vs/
+enc_temp_folder/
 *.slnx
 *.vcxproj
 *.vcxproj.filters
