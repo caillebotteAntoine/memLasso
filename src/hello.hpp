@@ -5,6 +5,9 @@
 #include <RcppEigen.h>
 // [[Rcpp::depends(RcppFastAD)]]
 #include <fastad>
+// [[Rcpp::depends(autodiff)]]
+#include <autodiff/forward/dual.hpp>
+
 
 // simple example of creating two matrices and
 // returning the result of an operation on them

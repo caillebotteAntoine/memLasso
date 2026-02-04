@@ -13,9 +13,9 @@ void print_context(const Context& ctx)
     for (const auto& d : ctx.data) {
         console << "  " << d.first << " : " << d.second.transpose() << std::endl;
     }
-}
+}*/
 
-
+/*
 Node::Node() : id(node_count++) {}
 
 int Node::node_count = 0;
@@ -26,13 +26,14 @@ Eigen::VectorXd Constant::eval(const Context& ctx) const {
 
     return Eigen::VectorXd::Constant(ctx.size, value);
 }
-
-Eigen::VectorXd Variable::eval(const Context& ctx) const {
+*/
+/*
+template <class Derived>
+Expr<Derived>& Variable::eval(const Context& ctx) {
     // TODO : remove check for performance
-    if (ctx.params.count(name))
-        return ctx.params.at(name);
     if (ctx.data.count(name))
-        return ctx.data.at(name);
+        return ctx.params_ld.at(name).v();
+
     throw std::runtime_error("Unknown variable: " + name);
 }
 

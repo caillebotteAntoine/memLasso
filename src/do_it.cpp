@@ -9,6 +9,7 @@ int do_it(const int i)
   return i*i;
 }
 
+/*
 Node* parse_expr(SEXP expr) {
   if (Rf_isNumeric(expr)) {
     // Rcpp::Rcout << "Processing NUMERIC expression : " << REAL(expr)[0] << std::endl;
@@ -16,7 +17,7 @@ Node* parse_expr(SEXP expr) {
   }
 
   if (Rf_isSymbol(expr)) {
-    
+
     std::string varname = CHAR(PRINTNAME(expr));
     // Rcpp::Rcout << "Processing SYMBOL expression : " << varname << std::endl;
     return new Variable(varname);
@@ -25,7 +26,7 @@ Node* parse_expr(SEXP expr) {
   // checking if expr  is a language S-expression
   // ie formulae like
   if (TYPEOF(expr) == LANGSXP) {
-    
+
     // extracting elements of the expression
     SEXP op = CAR(expr); // first element
     SEXP args = CDR(expr); // rest of the elements
@@ -93,7 +94,7 @@ NumericVector optimize_dsl(
   names = params.names();
   for (int i = 0; i < params.size(); ++i) {
     std::string key = Rcpp::as<std::string>(names[i]);
-    
+
     // Rcpp::Rcout << "Param : " << key << std::endl;
     NumericVector p = params[i];
     ctx.params[key] =  Rcpp::as<Eigen::VectorXd>(p);
@@ -109,7 +110,7 @@ NumericVector optimize_dsl(
   // Rcpp::Rcout << x.cwiseQuotient(y) << std::endl;
   // Rcpp::Rcout << x * y << std::endl;
   // Rcpp::Rcout << x + y << std::endl;
-  
+
   // Rcpp::Rcout << "Starting evaluation" << std::endl;
   // double result = ast->eval(ctx);
   // NumericVector res(1);
@@ -129,4 +130,5 @@ NumericVector optimize_dsl(
   return res;
 }
 
+*/
 

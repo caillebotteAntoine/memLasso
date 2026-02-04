@@ -4,7 +4,6 @@
 #include <Rcpp.h>
 // [[Rcpp::depends(RcppEigen)]]
 #include <RcppEigen.h>
-using console = Rcpp::Rcout;
 
 //' Does something
 //' @name do_it
@@ -12,7 +11,7 @@ using console = Rcpp::Rcout;
 // [[Rcpp::export]]
 int do_it(const int i);
 
-
+/*
 //' Does something
 //' @name do_it
 //' @param i something
@@ -24,7 +23,7 @@ Rcpp::NumericVector optimize_dsl(
     int n_iter = 1000
  );
 
-
+*/
 
 
 #endif // DO_IT_H

@@ -1,8 +1,69 @@
+// C++ includes
+#include <iostream>
 
-#include "src/ast.hpp"
+// autodiff include
+#include <autodiff/forward/dual.hpp>
+#include <autodiff/forward/real.hpp>
+#include <autodiff/forward/real/eigen.hpp>
+using namespace autodiff;
 
-//using Eigen::MatrixXd;
-#include <fastad>
+#define console std::cout
+
+
+
+constexpr int P = 3;
+constexpr int N = 1;
+constexpr int J = 8;
+
+void gen_data(
+	Eigen::VectorXd &y,
+	std::vector<int> &J_mapping,
+	std::vector<int> &N_mapping,
+	Eigen::MatrixXd& X,
+	Eigen::VectorXd& time
+) {
+
+
+	time.resize(N * J);
+	for (int i = 0; i < N; ++i) {
+		for (int j = 0; j < J; ++j) {
+			time(i * J + j) = static_cast<double>(j);
+		}
+	}
+	Eigen::VectorXd a(1, 1);
+	a << 1.2;
+
+	X = Eigen::MatrixXd::Random(P, N);
+	X.transposeInPlace();
+
+	Eigen::VectorXd beta = Eigen::VectorXd::Random(P);
+	beta << 0.5, 1, -1;
+
+	Eigen::VectorXd b(1, 1);
+	b << 3.6;
+
+
+
+	y.resize(N * J);
+	y.setZero();
+	Eigen::VectorXd intercept = a(0, 0) + (X * beta).array();
+
+	J_mapping.resize(N * J);	
+	N_mapping.resize(N * J);
+
+	for (int i = 0; i < N; ++i) {
+		for (int j = 0; j < J; ++j) {
+			y(i * J + j) = intercept(i) + b(0, 0) * time(i * J + j);
+			J_mapping[i * J + j] = i * J + j;
+			N_mapping[i * J + j] = i;
+		}
+	}
+}
+
+
+
+
+
 
 void print_vec(const char* n, Eigen::VectorXd x) {
 
@@ -30,201 +91,209 @@ void print_vec(const char* n, type x) {
 }
 
 
-Eigen::VectorXd sigmoid_array(Eigen::VectorXd p0, Eigen::VectorXd p1) {
-	return p1.array() / (1.0 + (-p0.array()).exp());
+
+
+// The single-variable function for which derivatives are needed
+dual f1(dual x)
+{
+	return 1 + x + x * x + 1 / x + log(x);
+}
+
+
+void ad_example_1() {
+
+	dual x = 2.0;                                 // the input variable x
+	dual u = f1(x);                                // the output variable u
+
+	double dudx = derivative(f1, wrt(x), at(x));   // evaluate the derivative du/dx
+
+	std::cout << "u = " << u << std::endl;        // print the evaluated output u
+	std::cout << "du/dx = " << dudx << std::endl; // print the evaluated derivative du/dx
+
+}
+
+real f2(const ArrayXreal& x)
+{
+	return (x * x.exp()).sum(); // sum([xi * exp(xi) for i = 1:5])
+}
+
+void ad_example_2() {
+
+	ArrayXreal x(5);                            // the input array x with 5 variables
+	x << 1, 2, 3, 4, 5;                         // x = [1, 2, 3, 4, 5]
+
+	real u;
+	Eigen::VectorXd g;                                 // the output scalar u = f(x) evaluated together with gradient below
+
+	gradient(f2, wrt(x), at(x), u, g); // evaluate the function value u and its gradient vector g = du/dx
+
+	std::cout << "u = " << u << std::endl;      // print the evaluated output u
+	std::cout << "g = " << g.transpose() << std::endl;    // print the evaluated gradient vector g = du/dx
+
+}
+
+real f3(const ArrayXreal& x, const ArrayXreal& p, const real& q)
+{
+	return (x * x).sum() * p.sum()/p.size() * exp(q); // sum([xi * xi for i = 1:5]) * sum(p) * exp(q)
+}
+
+void ad_example_3() {
+
+	ArrayXreal x(5);    // the input vector x with 5 variables
+	x << 1, 2, 3, 4, 5; // x = [1, 2, 3, 4, 5]
+
+	ArrayXreal p(3);    // the input parameter vector p with 3 variables
+	p << 1, 2, 3;       // p = [1, 2, 3]
+
+	real q = -2;        // the input parameter q as a single variable
+
+	real u;             // the output scalar u = f(x, p, q) evaluated together with gradient below
+
+	Eigen::VectorXd gx;
+	gradient(f3, wrt(x), at(x, p, q), u, gx);       // evaluate the function value u and its gradient vector gx = du/dx
+	Eigen::VectorXd gp;
+	gradient(f3, wrt(p), at(x, p, q), u, gp);       // evaluate the function value u and its gradient vector gp = du/dp
+	Eigen::VectorXd gq;
+	gradient(f3, wrt(q), at(x, p, q), u, gq);       // evaluate the function value u and its gradient vector gq = du/dq
+	Eigen::VectorXd gqpx;
+	gradient(f3, wrt(q, p, x), at(x, p, q), u, gqpx); // evaluate the function value u and its gradient vector gqpx = [du/dq, du/dp, du/dx]
+
+	std::cout << "u = " << u << std::endl;       // print the evaluated output u
+	std::cout << "gx = " << gx.transpose() << std::endl;   // print the evaluated gradient vector gx = du/dx
+	std::cout << "gp = " << gp.transpose() << std::endl;   // print the evaluated gradient vector gp = du/dp
+	std::cout << "gq = " << gq.transpose() << std::endl;   // print the evaluated gradient vector gq = du/dq
+	std::cout << "gqpx = " << gqpx.transpose() << std::endl; // print the evaluated gradient vector gqpx = [du/dq, du/dp, du/dx]
+}
+
+
+
+VectorXreal m(
+	const real& a,
+	const real& b,
+	const VectorXreal& ti
+) {
+	return a + (b * ti).array();
+}
+
+
+real likelihood(
+	//const VectorXreal& beta,
+	const real& a,
+	const real& b,
+	//const VectorXreal& Xi,
+	const VectorXreal& yi,
+	const VectorXreal& ti
+) {
+
+	VectorXreal yi_hat =  m(a,b,ti);
+	VectorXreal diffi = yi - yi_hat;
+	VectorXreal loss = diffi.array().pow(2);
+
+	return loss.mean();
 }
 
 
 int main() {
+	ad_example_1();
+	ad_example_2();
+	ad_example_3();
+	// ======================================================= //
+	
+	// Generate data
+	Eigen::VectorXd y;
+	Eigen::MatrixXd X;
+	Eigen::VectorXd time;
+	std::vector<int> J_mapping;
+	std::vector<int> N_mapping;
+	gen_data(y, J_mapping, N_mapping, X, time);
 
-
-	/*Eigen::VectorXd parind0(3);
-	parind0 << 1, 2, 3;
-	Eigen::VectorXd parind1(3);
-	parind1 << 3, 4, 3;
-
-	console << "parind0: " << parind0.transpose() << std::endl;
-	console << "parind1: " << parind1.transpose() << std::endl;
-
-	Eigen::VectorXd y = sigmoid_array(parind0, parind1);
-
-	console << "Sigmoid result: " << y.transpose() << std::endl;
-
-
-	Context ctx(3);
-	ctx.data["y"] = y;
-	ctx.params["parind0"] = parind0;
-	ctx.params["parind1"] = parind1;
-
-
-	Node* ny = new Variable("y");
-	Node* np0 = new Variable("parind0");
-	Node* np1 = new Variable("parind1");
-	Node* n1 = new Constant(1);
-
-	console << "Building expression tree..." << std::endl;
-	Node* neg = unary_ops["neg"](np0);
-	console << neg->eval(ctx).transpose() << std::endl;
-	Node* nexp = unary_ops["exp"](neg);
-	console << nexp->eval(ctx).transpose() << std::endl;
-	Node* nadd = binary_ops["+"](n1, nexp);
-	console << nadd->eval(ctx).transpose() << std::endl;
-	Node* f = binary_ops["/"](np1, nadd);
-	console << f->eval(ctx).transpose() << std::endl;
-
-
-	console << "y: " << y.transpose() << std::endl;
-	console << "result: " << f->eval(ctx).transpose() << std::endl;*/
+	print_vec("y", y);
+	print_vec("X", X);
+	print_vec("time", time);
 
 
 
-
-
-
-
-
-
-
-
-
-    
-    constexpr int P = 10;
-    constexpr int N = 500;
-
-	Eigen::MatrixXd _X = Eigen::MatrixXd::Random(P, N);
-	_X.transposeInPlace();
-	//print_vec("_X", _X);
-
-	Eigen::VectorXd _b = Eigen::VectorXd::Random(P);
-	Eigen::VectorXd _b_true = _b;
-    Eigen::VectorXd _grad_b(P);
-    //_b << 0.5, 1, -1;
-	_grad_b.setZero();
-	//print_vec("_b", _b);
-
-    Eigen::VectorXd _a(1,1);
-	Eigen::VectorXd _grad_a(1, 1);
-    _a << 1.2;
-	_grad_a.setZero();
-	print_vec("_a", _a);
-
-
-    Eigen::VectorXd parind0 = _X * _b;
-	parind0.array() += _a(0,0);
-	//print_vec("parind0", parind0);
-
-	_a.setZero();
-	_b.setZero();
-
-	// AD Variables
-	auto X = ad::constant_view(_X.data(), _X.rows(), _X.cols());
-	//auto X = ad::constant(_X.transpose());
-	ad::VarView<double, ad::scl> a(_a.data(), _grad_a.data());
-	ad::VarView<double, ad::vec> b(_b.data(), _grad_b.data(), P);
-	/*print_vec("X", X);
-	console << "a(" << a.rows() << ", " << a.cols() << ") = " << a.get() <<  std::endl;
-	print_vec("b", b);*/
-
-    // Expression
-	auto y = ad::constant_view(parind0.data(), parind0.rows());
-	//print_vec("y", y);
-	auto y_hat = a + ad::dot(X,b);
-	auto diff = y - y_hat;
-	auto norm2 = ad::pow<2>(diff); 
-    auto loss = bind(norm2);
-
-    // Seed
-	Eigen::Array<double, Eigen::Dynamic, 1> seed2(parind0.rows());
-	seed2.setOnes(); // Set seed to ones.
-
-	auto f2 = ad::autodiff(loss , seed2.array());
-	for (int k = 0; k < 2; ++k) {
-		// Reset adjoint to zero before each gradient calculation.
-		_grad_a.setZero();
-		_grad_b.setZero();
-		// Forward and backward evaluation
-		f2 = ad::autodiff(loss, seed2.array());
-
-		// Gradient descent update.
-		double lr = 0.01;
-		_a -= lr * _grad_a;
-		_b -= lr * _grad_b;
-	}
-
-	console << "loss = " << f2.coeff(0) << std::endl;
-	//console << "_grad_a = " << _grad_a << std::endl;
-	console << "_grad_b = " << _grad_b.transpose() << std::endl;
-	print_vec("_a", _a);
-	console << "_b" << (_b - _b_true).sum() << std::endl;
-
-
-
-
-
-
-
-
-
-	_a.setZero();
-	_b.setZero();
+	VectorXreal beta(P);
+	beta << 0, 0, 0;
+	real a = 0.0;
+	real b = 0.0;
+	real value = 0.0;
+	Eigen::VectorXd g;
 
 	
-	// component-wise
+	//value = likelihood(a,b,y,time);// beta, a, b, X, y, time);
+
+	gradient(likelihood, wrt(beta, a, b), at(a, b, y, time), value, g);
+
+	console << "likelihood = " << value << std::endl;
+	console << "grad = " << g.transpose() << std::endl;
+	
+	/*
+	
 
 	// AD constants
-	Eigen::MatrixXd _Xi_buffer = _X.row(0);
-	auto Xi = ad::constant_view(_Xi_buffer.data(), 1, _Xi_buffer.cols());
-	Eigen::MatrixXd _yi_buffer = parind0.row(0);
-	auto yi = ad::constant_view(_yi_buffer.data(), 1, _yi_buffer.cols());
-	//print_vec("Xi", Xi);
-	//print_vec("yi", yi);
 
+	std::unordered_map<std::string, ConstantHolder> data;
+	data.emplace("Xi", ConstantHolder(X, N_mapping));
+	data.emplace("yi", ConstantHolder(y, J_mapping));
+	data.emplace("ti", ConstantHolder(time, J_mapping));
+
+	
 	// AD Variables
-	ad::VarView<double, ad::scl> aa(_a.data(), _grad_a.data());
-	ad::VarView<double, ad::mat> ba(_b.data(), _grad_b.data(), P, 1);
-	//console << "a(" << aa.rows() << ", " << aa.cols() << ") = " << aa.get() << std::endl;
-	//print_vec("b", ba);
+	std::unordered_map<std::string, VariableHolder<ad::scl>> scl_params;
+	std::unordered_map<std::string, VariableHolder<ad::mat>> mat_params;
+	double* theta_data = theta.data();
+	double* grad_data = grad.data();
+	int offset = 0;
+
+	scl_params.emplace("a", VariableHolder<ad::scl>(theta_data + offset, grad_data + offset));
+	offset++;
+	scl_params.emplace("b", VariableHolder<ad::scl>(theta_data + offset, grad_data + offset));
+	offset++;
+	mat_params.emplace("beta", VariableHolder<ad::mat>(theta_data + offset, grad_data + offset, P));
+
+	//ad::VarView<double, ad::scl> p_a(theta.data(), grad.data());
+	//ad::VarView<double, ad::scl> p_b(theta.data() + 1, grad.data() + 1);
+	//ad::VarView<double, ad::mat> p_beta(theta.data() + 2, grad.data() + 2, P, 1);
+	
 	
 	// Expression
-	auto yi_hat = aa + ad::dot(Xi, ba);
-	auto diffi = yi - yi_hat;
+	auto yi_hat = scl_params.at("a").v() + ad::dot(data.at("Xi").v(), mat_params.at("beta").v()) + scl_params.at("b").v() * data.at("ti").v();
+	auto diffi = data.at("yi").v() - yi_hat;
 	auto norm2i = ad::pow<2>(diffi);
-	auto loss_expr = ad::bind(norm2i);
-	
+	auto loss_expr = ad::bind(norm2i / (N * J));
+
 	// Seed
 	Eigen::MatrixXd seed(1, 1);
 	seed.setOnes();
 
 	double likelihood = 0.0;
-	
-	for (int k = 0; k < 100; ++k) {
+	for (int k = 0; k < 10; ++k) {
 		// Reset adjoint to zero before each gradient calculation.
-		_grad_a.setZero();
-		_grad_b.setZero();
+		grad.setZero();
 		likelihood = 0.0;
 
-		for (int i = 0; i < _X.rows(); ++i) {
-			_Xi_buffer = _X.row(i);
-			_yi_buffer = parind0.row(i);
+		// Loop over subjects.
+		for (int i = 0; i < N*J; ++i) {
+			for (auto& pair : data) {
+				pair.second.next(i);
+			}
 
 			auto f = ad::autodiff(loss_expr, seed.array());
 			likelihood += f.coeff(0);
+			
+			
 		}
 
 		// Gradient descent update.
-		double lr = 0.0001;
-		_a -= lr * _grad_a;
-		_b -= lr * _grad_b;
+		double lr = 0.01;
+		theta -= lr * grad;
 	}
 
 	console << "likelihood = " << likelihood << std::endl;
-	console << "_grad_a = " << _grad_a << std::endl;
-	//console << "_grad_b = " << _grad_b.transpose() << std::endl;
-	print_vec("_a", _a);
-	console << "_b" << (_b - _b_true).sum() << std::endl;
+	print_vec("theta", theta);
+	print_vec("grad", grad);*/
 
-	
-	
 	return 0;
 
 

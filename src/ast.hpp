@@ -2,7 +2,7 @@
 #pragma once
 #ifndef AST_H
 #define AST_H
-
+/*
 //#define rstudio
 
 #ifdef rstudio
@@ -11,6 +11,8 @@
 // [[Rcpp::depends(RcppEigen)]]
 #include <RcppEigen.h>
 #define console Rcpp::Rcout;
+// [[Rcpp::depends(RcppFastAD)]]
+#include <fastad>
 
 #else
 
@@ -22,6 +24,7 @@
 #endif // rstudio
 
 
+#include "ValueHolder.hpp"
 
 #include <functional>
 #include <unordered_map>
@@ -29,45 +32,53 @@
 #include <cmath>
 
 
-using params_scalar = ad::VarView<double, ad::scl>;
-using params_vector = ad::VarView<double, ad::vec>;
-using const_matrix = ad::core::ConstantView<double, ad::mat>;
-using const_vector = ad::core::ConstantView<double, ad::vec>;
+using Params_scalar = VariableHolder<ad::scl>;
+using Params_vector = VariableHolder<ad::mat>;
+using Const_matrix = ConstantHolder;
+
+template <class Derived>
+using Expr = ad::core::ExprBase<Derived>;
 
 struct Context {
 
   //TODO : use id not string for performance
-  std::unordered_map<std::string, params_scalar> params_ld;
-  std::unordered_map<std::string, params_vector> params_hd;
-
-  std::unordered_map<std::string, const_matrix> covariates;
-  std::unordered_map<std::string, const_vector> data;
+  std::unordered_map<std::string, Params_scalar> params_ld;
+  std::unordered_map<std::string, Params_vector> params_hd;
+  std::unordered_map<std::string, Const_matrix> covariates;
 };
-/*
-void print_context(const Context& ctx);
 
+void print_context(const Context& ctx);
+*/
+/*
 struct Node {
   static int node_count;
   int id;
-  
+
   Node();
-  virtual Eigen::VectorXd eval(const Context& ctx) const = 0;
+
+  virtual ad::core::ExprBase* eval(const Context& ctx) const = 0;
   virtual ~Node() {}
 };
 
-
+/*
 struct Constant : Node {
   double value;
   Constant(double v) : value(v) {}
-  Eigen::VectorXd eval(const Context& ctx) const override;
+
+  template <class Derived>
+  Expr<Derived>& (const Context& ctx) const override;
 };
+*/
+/*
+
+
 struct Variable : Node {
   std::string name;
   Variable(const std::string& n) : name(n) {}
 
-  Eigen::VectorXd eval(const Context& ctx) const override;
+  template <class Derived>
+  Expr<Derived>& eval(const Context& ctx);
 };
-
 
 
 
