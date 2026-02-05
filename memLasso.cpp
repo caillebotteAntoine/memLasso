@@ -70,7 +70,7 @@ real likelihood(
 
 real likelihood_warp(
 	const VectorXreal& theta,
-	std::unordered_map<std::string, std::unique_ptr<ValueHolder>> holder
+	std::unordered_map<std::string, std::unique_ptr<ValueHolder>> &holder
 	)
 {
 	const Eigen::VectorXd& yi = holder.at("y")->view();
@@ -80,9 +80,10 @@ real likelihood_warp(
 }
 
 int main() {
-	ad_example_1();
-	ad_example_2();
+	//ad_example_1();
+	//ad_example_2();
 	ad_example_3();
+	ad_example_4();
 
 	Eigen::VectorXd buffer(3);
 	buffer << 1.0, 2.0, 3.0;
@@ -120,7 +121,10 @@ int main() {
 
 
 	VectorXreal theta(2);
-	Eigen::VectorXd grad;
+	theta << 0, 1;
+	Eigen::VectorXd grad(2);
+	Eigen::VectorXd cumgrad2(2);
+	cumgrad2.setZero();
 	Eigen::MatrixXd jacobian(N, theta.size());
 
 	std::unordered_map<std::string, std::unique_ptr<ValueHolder>> holder;
@@ -131,8 +135,10 @@ int main() {
 	add(holder, data, "time", time, N_mapping);
 
 	
+	int max_iter = 1000;
+	for (int k = 0; k < max_iter; ++k) {
+		//console << "\r" << (float)k / max_iter << std::flush;
 
-	for (int k = 0; k < 1000; ++k) {
 		for (int i = 0; i < N ; i++) {
 			for (auto& pair : holder) {
 				pair.second->next(i);
@@ -140,92 +146,36 @@ int main() {
 			for (auto& pair : data) {
 				console << pair.first << " = " << pair.second.transpose() << std::endl;;
 			}*/
-			gradient(likelihood, wrt(theta), at(theta, y, time), value, grad);
+			//gradient(likelihood, wrt(theta), at(theta, y, time), value, grad);
+			gradient(likelihood_warp, wrt(theta), at(theta, holder), value, grad);
 
 			jacobian.row(i) = grad.transpose();
 		}
+		//console << "likelihood = " << value << std::endl;
+		//console << "theta = " << theta.transpose() << std::endl;
 
 		// Gradient descent update.
 		//console << "jac.sum = " << jacobian.colwise().sum().transpose() << std::endl;
-		double lr = 0.01;
-		theta -= lr * jacobian.colwise().sum();
+		grad = jacobian.colwise().sum();
+		cumgrad2 += grad.array().pow(2).matrix();
+		Eigen::VectorXd adapted_lr = 1 / (cumgrad2.array().sqrt() + 1e-8);
+
+		//console << "theta = " << theta.transpose() << std::endl;
+		//console << "grad = " << grad.transpose() << std::endl;
+		console << "\r(" << float(k)/max_iter << ") precond = " 
+			<< (adapted_lr.array() * grad.array()).matrix().transpose() 
+			<< " grad = " << grad.transpose() << std::flush;
+		
+
+		double lr = 10.0;
+		theta -= lr * (adapted_lr.array() * grad.array()).matrix();
 	}
 
+	console << std::endl;
 	console << "likelihood = " << value << std::endl;
 	console << "theta = " << theta.transpose() << std::endl;
 	console << "Jac = \n" << jacobian << std::endl;
 	
-	/*
-	
-
-	// AD constants
-
-	std::unordered_map<std::string, ConstantHolder> data;
-	data.emplace("Xi", ConstantHolder(X, N_mapping));
-	data.emplace("yi", ConstantHolder(y, J_mapping));
-	data.emplace("ti", ConstantHolder(time, J_mapping));
-
-	
-	// AD Variables
-	std::unordered_map<std::string, VariableHolder<ad::scl>> scl_params;
-	std::unordered_map<std::string, VariableHolder<ad::mat>> mat_params;
-	double* theta_data = theta.data();
-	double* grad_data = grad.data();
-	int offset = 0;
-
-	scl_params.emplace("a", VariableHolder<ad::scl>(theta_data + offset, grad_data + offset));
-	offset++;
-	scl_params.emplace("b", VariableHolder<ad::scl>(theta_data + offset, grad_data + offset));
-	offset++;
-	mat_params.emplace("beta", VariableHolder<ad::mat>(theta_data + offset, grad_data + offset, P));
-
-	//ad::VarView<double, ad::scl> p_a(theta.data(), grad.data());
-	//ad::VarView<double, ad::scl> p_b(theta.data() + 1, grad.data() + 1);
-	//ad::VarView<double, ad::mat> p_beta(theta.data() + 2, grad.data() + 2, P, 1);
-	
-	
-	// Expression
-	auto yi_hat = scl_params.at("a").v() + ad::dot(data.at("Xi").v(), mat_params.at("beta").v()) + scl_params.at("b").v() * data.at("ti").v();
-	auto diffi = data.at("yi").v() - yi_hat;
-	auto norm2i = ad::pow<2>(diffi);
-	auto loss_expr = ad::bind(norm2i / (N * J));
-
-	// Seed
-	Eigen::MatrixXd seed(1, 1);
-	seed.setOnes();
-
-	double likelihood = 0.0;
-	for (int k = 0; k < 10; ++k) {
-		// Reset adjoint to zero before each gradient calculation.
-		grad.setZero();
-		likelihood = 0.0;
-
-		// Loop over subjects.
-		for (int i = 0; i < N*J; ++i) {
-			for (auto& pair : data) {
-				pair.second.next(i);
-			}
-
-			auto f = ad::autodiff(loss_expr, seed.array());
-			likelihood += f.coeff(0);
-			
-			
-		}
-
-		// Gradient descent update.
-		double lr = 0.01;
-		theta -= lr * grad;
-	}
-
-	console << "likelihood = " << likelihood << std::endl;
-	print_vec("theta", theta);
-	print_vec("grad", grad);*/
-
 	return 0;
-
-
-
-
-
 
 }

@@ -15,32 +15,41 @@ void print_context(const Context& ctx)
     }
 }*/
 
-/*
-Node::Node() : id(node_count++) {}
-
 int Node::node_count = 0;
 
-Eigen::VectorXd Constant::eval(const Context& ctx) const {
+Node::Node() : id(node_count++) {}
+
+
+/*
+VectorXreal Constant::eval(const Context& ctx) const {
 
     // console << value << "(" << id << ")" << std::endl;
 
-    return Eigen::VectorXd::Constant(ctx.size, value);
+    return VectorXreal::Constant(ctx.size, value);
 }
 */
-/*
+
 template <class Derived>
-Expr<Derived>& Variable::eval(const Context& ctx) {
+VectorXreal Variable::eval(const Context& ctx) {
     // TODO : remove check for performance
-    if (ctx.data.count(name))
+    /*
+    if (ctx.params_ld.count(name))
         return ctx.params_ld.at(name).v();
+
+    if (ctx.params_mat.count(name))
+        return ctx.params_mat.at(name).v();
+
+    if (ctx.params_hd.count(name))
+        return ctx.params_hd.at(name).v();
+    */
 
     throw std::runtime_error("Unknown variable: " + name);
 }
 
 
-Eigen::VectorXd Add::eval(const Context& ctx) const  {
-    Eigen::VectorXd left_val = left->eval(ctx);
-    Eigen::VectorXd right_val = right->eval(ctx);
+VectorXreal Add::eval(const Context& ctx) const  {
+    VectorXreal left_val = left->eval(ctx);
+    VectorXreal right_val = right->eval(ctx);
 
     // console << left_val.transpose() << "(" << left->id << ") + ";
     // console << right_val.transpose() << "(" << right->id << ")" << std::endl;
@@ -49,9 +58,9 @@ Eigen::VectorXd Add::eval(const Context& ctx) const  {
 }
 
 
-Eigen::VectorXd Sub::eval(const Context& ctx) const  {
-    Eigen::VectorXd left_val = left->eval(ctx);
-    Eigen::VectorXd right_val = right->eval(ctx);
+VectorXreal Sub::eval(const Context& ctx) const  {
+    VectorXreal left_val = left->eval(ctx);
+    VectorXreal right_val = right->eval(ctx);
 
     // console << left_val.transpose() << "(" << left->id << ") - ";
     // console << right_val.transpose() << "(" << right->id << ")" << std::endl;
@@ -60,15 +69,15 @@ Eigen::VectorXd Sub::eval(const Context& ctx) const  {
 }
 
 
-Eigen::VectorXd Neg::eval(const Context& ctx) const  {
-    Eigen::VectorXd child_val = child->eval(ctx);
+VectorXreal Neg::eval(const Context& ctx) const  {
+    VectorXreal child_val = child->eval(ctx);
     return -child_val;
 }
 
 
-Eigen::VectorXd Mul::eval(const Context& ctx) const  {
-    Eigen::VectorXd left_val = left->eval(ctx);
-    Eigen::VectorXd right_val = right->eval(ctx);
+VectorXreal Mul::eval(const Context& ctx) const  {
+    VectorXreal left_val = left->eval(ctx);
+    VectorXreal right_val = right->eval(ctx);
 
     // console << left_val.transpose() << "(" << left->id << ") * ";
     // console << right_val.transpose() << "(" << right->id << ")" << std::endl;
@@ -78,9 +87,9 @@ Eigen::VectorXd Mul::eval(const Context& ctx) const  {
 }
 
 
-Eigen::VectorXd Div::eval(const Context& ctx) const  {
-    Eigen::VectorXd left_val = left->eval(ctx);
-    Eigen::VectorXd right_val = right->eval(ctx);
+VectorXreal Div::eval(const Context& ctx) const  {
+    VectorXreal left_val = left->eval(ctx);
+    VectorXreal right_val = right->eval(ctx);
 
     // console << left_val.transpose() << "(" << left->id << ") / ";
     // console << right_val.transpose() << "(" << right->id << ")" << std::endl;
@@ -90,8 +99,8 @@ Eigen::VectorXd Div::eval(const Context& ctx) const  {
 
 
 
-Eigen::VectorXd Exp::eval(const Context& ctx) const  {
-    Eigen::VectorXd child_val = child->eval(ctx);
+VectorXreal Exp::eval(const Context& ctx) const  {
+    VectorXreal child_val = child->eval(ctx);
 
     auto output = child_val.array().exp();
     return output.matrix();
@@ -99,8 +108,8 @@ Eigen::VectorXd Exp::eval(const Context& ctx) const  {
 
 
 
-Eigen::VectorXd Log::eval(const Context& ctx) const  {
-    Eigen::VectorXd child_val = child->eval(ctx);
+VectorXreal Log::eval(const Context& ctx) const  {
+    VectorXreal child_val = child->eval(ctx);
 
     auto output = child_val.array().log();
     return output.matrix();
@@ -119,4 +128,3 @@ extern std::unordered_map<std::string, BinaryBuilder> binary_ops = {
   {"/", [](Node* a, Node* b) { return new Div(a,b); }}
 };
 
-*/

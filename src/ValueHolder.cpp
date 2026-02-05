@@ -12,16 +12,16 @@ build_index_by_id(const std::vector<int>& id)
 		index[id[k]].push_back(k);
 	}
 
-	console << "index by id:" << std::endl;
-	for( int k = 0; k < index.size() ; ++k) {
-		console << "id[" << k << "] = ";
+	//console << "index by id:" << std::endl;
+	//for( int k = 0; k < index.size() ; ++k) {
+		//console << "id[" << k << "] = ";
 
-		for (int i = 0; i < index[k].size(); ++i)
-			console << index[k][i] << " ";
+		//for (int i = 0; i < index[k].size(); ++i)
+			//console << index[k][i] << " ";
 
-		console << std::endl;
-	}
-	console << "===========================" << std::endl;
+		//console << std::endl;
+	//}
+	//console << "===========================" << std::endl;
 
 	return index;
 }
@@ -35,7 +35,7 @@ ConstantHolder<Eigen::VectorXd>::ConstantHolder(
 	//ValueHolder(),
 	row_map(mapping)
 {
-	console << std::endl << "mapping" << std::endl;
+	//console << std::endl << "mapping" << std::endl;
 
 	auto index = build_index_by_id(mapping);
 	data.resize(0);
@@ -48,9 +48,9 @@ ConstantHolder<Eigen::VectorXd>::ConstantHolder(
 			int k = index[i][j];
 			data[i](j) = d(k);
 		}
-		console << i << " = " << data[i].transpose() << std::endl;
+		//console << i << " = " << data[i].transpose() << std::endl;
 	}
-	console << std::endl;
+	//console << std::endl;
 
 	next(0);
 }

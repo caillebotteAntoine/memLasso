@@ -163,7 +163,63 @@ void ad_example_3() {
 	std::cout << "u = " << u << std::endl;       // print the evaluated output u
 	std::cout << "gx = " << gx.transpose() << std::endl;   // print the evaluated gradient vector gx = du/dx
 	std::cout << "gp = " << gp.transpose() << std::endl;   // print the evaluated gradient vector gp = du/dp
-	std::cout << "gq = " << gq.transpose() << std::endl;   // print the evaluated gradient vector gq = du/dq
+	//std::cout << "gq = " << gq.transpose() << std::endl;   // print the evaluated gradient vector gq = du/dq
+	std::cout << "gqpx = " << gqpx.transpose() << std::endl; // print the evaluated gradient vector gqpx = [du/dq, du/dp, du/dx]
+}
+
+
+
+class f4_class {
+public:
+	std::unordered_map<std::string, ArrayXreal> variables;
+
+	f4_class() {};
+
+	void add(std::string name, ArrayXreal x)
+	{
+		variables.emplace(name, x);
+	}
+
+	ArrayXreal at(std::string name)
+	{
+		return variables.at(name);
+	}
+
+};
+
+real f4(f4_class& variables)
+{
+	auto x = variables.at("x");
+	auto p = variables.at("p");
+
+
+	return (x * x).sum() * p.sum() / p.size(); // sum([xi * xi for i = 1:5]) * sum(p) * exp(q)
+}
+void ad_example_4() {
+
+	ArrayXreal x(5);    // the input vector x with 5 variables
+	x << 1, 2, 3, 4, 5; // x = [1, 2, 3, 4, 5]
+
+	ArrayXreal p(3);    // the input parameter vector p with 3 variables
+	p << 1, 2, 3;       // p = [1, 2, 3]
+
+	real u;             // the output scalar u = f(x, p, q) evaluated together with gradient below
+
+	f4_class variables;
+	variables.add("x", x);
+	variables.add("p", p);
+	
+
+	Eigen::VectorXd gx;
+	gradient(f4, wrt(x), at(variables), u, gx);       // evaluate the function value u and its gradient vector gx = du/dx
+	Eigen::VectorXd gp;
+	gradient(f4, wrt(p), at(variables), u, gp);       // evaluate the function value u and its gradient vector gp = du/dp
+	Eigen::VectorXd gqpx;
+	gradient(f4, wrt(p, x), at(variables), u, gqpx); // evaluate the function value u and its gradient vector gqpx = [du/dq, du/dp, du/dx]
+
+	std::cout << "u = " << u << std::endl;       // print the evaluated output u
+	std::cout << "gx = " << gx.transpose() << std::endl;   // print the evaluated gradient vector gx = du/dx
+	std::cout << "gp = " << gp.transpose() << std::endl;   // print the evaluated gradient vector gp = du/dp
 	std::cout << "gqpx = " << gqpx.transpose() << std::endl; // print the evaluated gradient vector gqpx = [du/dq, du/dp, du/dx]
 }
 

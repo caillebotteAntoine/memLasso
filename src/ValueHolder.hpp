@@ -14,29 +14,39 @@ using realvec = autodiff::VectorXreal;
 
 class ValueHolder {
 protected:
-	//Eigen::Map<Eigen::VectorXd> buffer;
 	Eigen::VectorXd buffer;
 
 public:
-	ValueHolder()//Eigen::VectorXd& value)
-		:
-		//buffer(value.data(), value.size())
-		buffer(0)
-	{
-	};
-	virtual ~ValueHolder()
-	{
-	};
+	ValueHolder() : buffer(0) {};
+	virtual ~ValueHolder() {};
 
 	virtual void next(const int i) = 0;
 	const Eigen::VectorXd& view() const { return buffer; }
 
 };
 
+// Specializations for individual parameters
+//class IndividualParameters : public ValueHolder {
+//private:
+//	std::vector <int> sizes;
+//	Eigen::VectorXd value;
+//
+//public:
+//	IndividualParameters(
+//		Eigen::VectorXd& d,
+//		const std::vector<int>& mapping);
+//
+//	void next(const int i) override {
+//		assert(i >= 0 && i < data.size());
+//		buffer = data[i];
+//	}
+//
+//};
+
+
+// Specializations for constant values
 template<class ValueType>
-class ConstantHolder : public ValueHolder
-{	
-};
+class ConstantHolder : public ValueHolder {};
 
 template<>
 class ConstantHolder<Eigen::VectorXd> : public ValueHolder {
@@ -46,7 +56,6 @@ private:
 
 public:
 	ConstantHolder(
-		//Eigen::VectorXd& value,
 		Eigen::VectorXd& d,
 		const std::vector<int>& mapping);
 
@@ -65,10 +74,8 @@ private:
 
 public:
 	ConstantHolder(
-		//Eigen::VectorXd& value,
 		Eigen::MatrixXd& d)
 		:
-		//ValueHolder(),
 		data(d)
 	{
 		next(0);
@@ -80,43 +87,6 @@ public:
 	}
 
 };
-/*
 
-template <class ShapeType>
-class VariableHolder;
-
-template <>
-class VariableHolder<ad::scl> {
-	private:
-		ad::VarView<double, ad::scl> view;
-	public :
-		VariableHolder(double* val, double* adj)
-			: 
-			view(val, adj)
-		{
-		}
-		const ad::VarView<double, ad::scl>& v() const {
-			return view;
-		}
-		
-};
-
-template <>
-class VariableHolder<ad::mat> {
-	private:
-		ad::VarView<double, ad::mat> view;
-	public:
-		VariableHolder(double* val, double* adj, size_t cols)
-			:
-			view(val, adj, cols, 1)
-		{
-		}
-		const ad::VarView<double, ad::mat>& v() const {
-			return view;
-		}
-
-};
-
-*/
 
 #endif // VHOLDER_H
