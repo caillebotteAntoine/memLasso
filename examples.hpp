@@ -13,56 +13,6 @@ using namespace autodiff;
 
 
 
-constexpr int P = 3;
-constexpr int N = 100;
-constexpr int J = 8;
-
-void gen_data(
-	Eigen::VectorXd& y,
-	std::vector<int>& J_mapping,
-	std::vector<int>& N_mapping,
-	Eigen::MatrixXd& X,
-	Eigen::VectorXd& time
-) {
-
-
-	time.resize(N * J);
-	for (int i = 0; i < N; ++i) {
-		for (int j = 0; j < J; ++j) {
-			time(i * J + j) = static_cast<double>(j);
-		}
-	}
-	Eigen::VectorXd a(1, 1);
-	a << 1.2;
-
-	X = Eigen::MatrixXd::Random(P, N);
-	X.transposeInPlace();
-
-	Eigen::VectorXd beta = Eigen::VectorXd::Random(P);
-	beta << 0.5, 1, -1;
-
-	Eigen::VectorXd b(1, 1);
-	b << 3.6;
-
-
-
-	y.resize(N * J);
-	y.setZero();
-	Eigen::VectorXd intercept = a(0, 0) + (X * beta).array();
-
-	J_mapping.resize(N * J);
-	N_mapping.resize(N * J);
-
-	for (int i = 0; i < N; ++i) {
-		for (int j = 0; j < J; ++j) {
-			y(i * J + j) = intercept(i) + b(0, 0) * time(i * J + j);
-			J_mapping[i * J + j] = i * J + j;
-			N_mapping[i * J + j] = i;
-		}
-	}
-}
-
-
 
 
 
@@ -223,3 +173,17 @@ void ad_example_4() {
 	std::cout << "gqpx = " << gqpx.transpose() << std::endl; // print the evaluated gradient vector gqpx = [du/dq, du/dp, du/dx]
 }
 
+void eigen_map_buffer() {
+
+	Eigen::VectorXd buffer(3);
+	buffer << 1.0, 2.0, 3.0;
+
+	Eigen::Map<Eigen::VectorXd> mapped_vec(buffer.data(), buffer.size());
+	print_vec("mapped_vec", mapped_vec);
+	print_vec("buffer", buffer);
+
+	buffer << 4.0, 5.0, 6.0;
+	print_vec("mapped_vec", mapped_vec);
+	print_vec("buffer", buffer);
+
+}

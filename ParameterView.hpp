@@ -1,15 +1,12 @@
 
-// C++ includes
-#include <iostream>
+#pragma once
+#ifndef PVIEW_H
+#define PVIEW_H
 
-// autodiff include
-#include <autodiff/forward/dual.hpp>
-#include <autodiff/forward/real.hpp>
+#include "utils.hpp"
+
 #include <autodiff/forward/real/eigen.hpp>
 using namespace autodiff;
-
-#define console std::cout
-
 
 template <typename T>
 struct ParameterView {
@@ -74,7 +71,42 @@ struct ParameterView {
         Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> M(
             theta.data() + offset, nrow, ncol
         );
+
         offset += nrow * ncol;
         return M;
     }
+
+    /**
+ * @brief Extracts an upper triangular matrix with exponentiated diagonal.
+ *
+ * Constructs an upper triangular matrix from the parameter vector. The number
+ * of parameters needed is n*(n+1)/2 (diagonal + upper triangle).
+ * Diagonal elements are exponentiated to ensure positivity.
+ *
+ * @param n Size of the square matrix (n×n)
+ * @return An upper triangular matrix with exp(diagonal elements)
+ *
+ * @note Storage order: diagonal first, then row by row above diagonal
+ *       Example for n=3: [diag0, diag1, diag2, (0,1), (0,2), (1,2)]
+ */
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>
+        upper_triangular(int n) {
+        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> L =
+            Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>::Zero(n, n);
+
+        for (int i = 0; i < n; ++i) {
+            L(i, i) = autodiff::detail::exp(exp(theta(offset++)));
+        }
+
+        for (int i = 0; i < n; ++i) {
+            for (int j = i + 1; j < n; ++j) {
+                L(i, j) = theta(offset++);
+            }
+        }
+
+        return L;
+    }
 };
+
+
+#endif // PVIEW_H

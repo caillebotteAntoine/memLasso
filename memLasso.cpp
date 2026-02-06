@@ -1,101 +1,98 @@
 // C++ includes
-#include <iostream>
 #include <memory>
+#include "utils.hpp"
 
-// autodiff include
-#include <autodiff/forward/dual.hpp>
-#include <autodiff/forward/real.hpp>
-#include <autodiff/forward/real/eigen.hpp>
 using namespace autodiff;
 
-#define console std::cout
-
 #include "examples.hpp"
+#include "grad_examples.hpp"
 #include "ParameterView.hpp"
 #include "src/ValueHolder.hpp"
 
+#include "IndividualParameters.hpp"
 
-void add(
+template<typename Fun>
+void GD(
+	const Fun& loss,
+	VectorXreal& theta,
 	std::unordered_map<std::string, std::unique_ptr<ValueHolder>>& holder,
-	std::unordered_map<std::string, std::reference_wrapper<Eigen::VectorXd> >& data,
-	const char* name,
-	Eigen::MatrixXd &value
-) {
-	//data[name] = Eigen::VectorXd(value.cols());
-	holder.emplace(name, std::make_unique<ConstantHolder<Eigen::MatrixXd>>(value));
-	//data.emplace(name, holder.at(name)->view());
-}
-
-void add(
-	std::unordered_map<std::string, std::unique_ptr<ValueHolder>>& holder,
-	std::unordered_map<std::string, std::reference_wrapper<Eigen::VectorXd> >& data,
-	const char* name,
-	Eigen::VectorXd value,
-	const std::vector<int>& mapping
-) {
-	//data[name] = Eigen::VectorXd(1);
-	holder.emplace(name, std::make_unique<ConstantHolder<Eigen::VectorXd>>(value, mapping));
-	//data.emplace(name, holder.at(name)->view());
-
-}
-
-VectorXreal m(
-	const real& a,
-	const real& b,
-	const VectorXreal& ti
-) {
-	return a + (b * ti).array();
-}
-
-
-real likelihood(
-	//const VectorXreal& beta,
-	//const real& a,
-	//const real& b,
-	const VectorXreal& theta,
-	//const VectorXreal& Xi,
-	const Eigen::VectorXd& yi,
-	const Eigen::VectorXd& ti
-) {
-	ParameterView<real> par(theta);
-	real a = par.scalar();
-	real b = par.scalar();
-
-	VectorXreal yi_hat =  m(a,b,ti);
-	VectorXreal diffi = yi - yi_hat;
-	VectorXreal loss = diffi.array().pow(2);
-
-	return loss.mean();
-}
-
-real likelihood_warp(
-	const VectorXreal& theta,
-	std::unordered_map<std::string, std::unique_ptr<ValueHolder>> &holder
-	)
+	std::vector<IndividualParameters>& parameters
+)
 {
-	const Eigen::VectorXd& yi = holder.at("y")->view();
-	const Eigen::VectorXd& ti = holder.at("time")->view();
+	autodiff::real value = 0.0;
+	Eigen::VectorXd grad(theta.size());
+	Eigen::VectorXd cumgrad2(theta.size());
+	cumgrad2.setZero();
+	Eigen::MatrixXd jacobian(N, theta.size());
 
-	return likelihood(theta, yi, ti);
+	console << "starting gradient descent !" << std::endl;
+	int max_iter = 2;
+	for (int k = 0; k < max_iter; ++k) {
+
+		console << "theta = " << theta.transpose() << std::endl;
+
+
+		auto prior_grad = gradient(loss, wrt(theta), at(theta, holder, parameters), value, grad);
+		for (int i = 0; i < N; i++) {
+			for (auto& pair : holder) {
+				pair.second->next(i);
+			}
+			
+			jacobian.row(i) = grad.transpose();
+		}
+
+		// Gradient descent update.
+		grad = jacobian.colwise().sum();
+		cumgrad2 += grad.array().pow(2).matrix();
+		Eigen::VectorXd adapted_lr = 1 / (cumgrad2.array().sqrt() + 1e-8);
+
+		console << "\r(" << float(k) / max_iter << ") precond = "
+			<< (adapted_lr.array() * grad.array()).matrix().transpose()
+			<< " grad = " << grad.transpose() << std::flush;
+
+
+		double lr = 10.0;
+		theta -= lr * (adapted_lr.array() * grad.array()).matrix();
+	}
+
+	console << std::endl;
+	console << "likelihood = " << value << std::endl;
+	console << "theta = " << theta.transpose() << std::endl;
+	console << "Jac = \n" << jacobian << std::endl;
+}
+
+
+real gaussian_test(
+	const VectorXreal& theta,
+	std::unordered_map<std::string, std::unique_ptr<ValueHolder>>& holder,
+	std::vector<IndividualParameters>& parameters
+)
+{
+	ParameterView<real> par(theta);
+	VectorXreal mean = par.vector(2);
+	MatrixXreal L = par.upper_triangular(2);
+
+	console << "mean = " << mean.transpose() << std::endl;
+	console << "cov = \n" << L*L.transpose() << std::endl << std::endl;
+
+	auto out = LogGaussianDensity(
+		parameters,
+		mean,
+		L
+	);
+	console << "out = \n" << out << std::endl << std::endl;
+
+	return out.sum();
+
 }
 
 int main() {
 	//ad_example_1();
 	//ad_example_2();
-	ad_example_3();
-	ad_example_4();
-
-	Eigen::VectorXd buffer(3);
-	buffer << 1.0, 2.0, 3.0;
-
-	Eigen::Map<Eigen::VectorXd> mapped_vec(buffer.data(), buffer.size());
-	print_vec("mapped_vec", mapped_vec);
-	print_vec("buffer", buffer);
-
-	buffer << 4.0, 5.0, 6.0;
-	print_vec("mapped_vec", mapped_vec);
-	print_vec("buffer", buffer);
-
+	//ad_example_3();
+	//ad_example_4();
+	//eigen_map_buffer();
+	example_gradient1();
 
 	// ======================================================= //
 	
@@ -111,70 +108,63 @@ int main() {
 	//print_vec("X", X);
 	//print_vec("time", time);
 
+	// 1. Définition d'une matrice (N, D) - ici 3x2
+	Eigen::MatrixXd mat(3, 2);
+	mat << 1, 10,
+		2, 20,
+		3, 30;
+
+	// 2. Définition d'un vecteur ligne de taille D
+	Eigen::VectorXd vec(2);
+	vec << 1, 2;
+
+	// 3. Soustraction du vecteur à chaque ligne
+	std::cout << "x = \n" << mat << std::endl;
+	std::cout << "mean = \n" << vec << std::endl;
+	Eigen::MatrixXd  res = mat.rowwise() - vec.transpose();
+
+	std::cout << "Résultat :\n" << res << std::endl;
 
 
-	VectorXreal beta(P);
-	beta << 0, 0, 0;
-	real a = 0.0;
-	real b = 0.0;
-	real value = 0.0;
+	// ====================================================== //
+	auto index = build_index_by_id(N_mapping);
+	std::vector<IndividualParameters> parameters;
+	parameters.push_back(IndividualParameters(1.0, index));
+	parameters.push_back(IndividualParameters(2.0, index));
+
+	autodiff::VectorXreal mean(2);
+	mean << 2.0, 1.5;
+	autodiff::MatrixXreal cov(2, 2);
+	cov << 1, 0, 0, 2;
+	console << "cov = \n" << cov << std::endl;
+	autodiff::MatrixXreal L = cov.llt().matrixL();
+	console << "L = \n" << L << std::endl;
 
 
-	VectorXreal theta(2);
-	theta << 0, 1;
-	Eigen::VectorXd grad(2);
-	Eigen::VectorXd cumgrad2(2);
-	cumgrad2.setZero();
-	Eigen::MatrixXd jacobian(N, theta.size());
+	auto out = LogGaussianDensity(
+		parameters,
+		mean,
+		L
+	);
+
+
+	// ====================================================== //
 
 	std::unordered_map<std::string, std::unique_ptr<ValueHolder>> holder;
-	std::unordered_map<std::string, std::reference_wrapper<Eigen::VectorXd>> data;
 
-	add(holder, data, "X", X);
-	add(holder, data, "y", y, N_mapping);
-	add(holder, data, "time", time, N_mapping);
+	add(holder, "X", X);
+	add(holder, "y", y, N_mapping);
+	add(holder, "time", time, N_mapping);
 
-	
-	int max_iter = 1000;
-	for (int k = 0; k < max_iter; ++k) {
-		//console << "\r" << (float)k / max_iter << std::flush;
+	autodiff::VectorXreal theta(2+3);
+	theta << 0, 1, 1, 0.0, 2;
 
-		for (int i = 0; i < N ; i++) {
-			for (auto& pair : holder) {
-				pair.second->next(i);
-			}/*
-			for (auto& pair : data) {
-				console << pair.first << " = " << pair.second.transpose() << std::endl;;
-			}*/
-			//gradient(likelihood, wrt(theta), at(theta, y, time), value, grad);
-			gradient(likelihood_warp, wrt(theta), at(theta, holder), value, grad);
+	autodiff::real value = 0.0;
+	Eigen::VectorXd grad(theta.size());
+	gradient(gaussian_test, wrt(theta), at(theta, holder, parameters), value, grad);
+	std::cout << "grad\n" << grad << std::endl;
+	//GD(gaussian_test, theta, holder, parameters);
 
-			jacobian.row(i) = grad.transpose();
-		}
-		//console << "likelihood = " << value << std::endl;
-		//console << "theta = " << theta.transpose() << std::endl;
-
-		// Gradient descent update.
-		//console << "jac.sum = " << jacobian.colwise().sum().transpose() << std::endl;
-		grad = jacobian.colwise().sum();
-		cumgrad2 += grad.array().pow(2).matrix();
-		Eigen::VectorXd adapted_lr = 1 / (cumgrad2.array().sqrt() + 1e-8);
-
-		//console << "theta = " << theta.transpose() << std::endl;
-		//console << "grad = " << grad.transpose() << std::endl;
-		console << "\r(" << float(k)/max_iter << ") precond = " 
-			<< (adapted_lr.array() * grad.array()).matrix().transpose() 
-			<< " grad = " << grad.transpose() << std::flush;
-		
-
-		double lr = 10.0;
-		theta -= lr * (adapted_lr.array() * grad.array()).matrix();
-	}
-
-	console << std::endl;
-	console << "likelihood = " << value << std::endl;
-	console << "theta = " << theta.transpose() << std::endl;
-	console << "Jac = \n" << jacobian << std::endl;
 	
 	return 0;
 

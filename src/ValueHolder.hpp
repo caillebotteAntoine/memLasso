@@ -2,10 +2,7 @@
 #ifndef VHOLDER_H
 #define VHOLDER_H
 
-#define console std::cout
-
-#include <autodiff/forward/real/eigen.hpp>
-
+#include "utils.hpp"
 
 std::vector<std::vector<int>>
 build_index_by_id(const std::vector<int>& id);
@@ -25,23 +22,6 @@ public:
 
 };
 
-// Specializations for individual parameters
-//class IndividualParameters : public ValueHolder {
-//private:
-//	std::vector <int> sizes;
-//	Eigen::VectorXd value;
-//
-//public:
-//	IndividualParameters(
-//		Eigen::VectorXd& d,
-//		const std::vector<int>& mapping);
-//
-//	void next(const int i) override {
-//		assert(i >= 0 && i < data.size());
-//		buffer = data[i];
-//	}
-//
-//};
 
 
 // Specializations for constant values
