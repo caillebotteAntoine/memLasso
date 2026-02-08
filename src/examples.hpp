@@ -1,21 +1,13 @@
-// C++ includes
-#include <iostream>
+#pragma once
+#ifndef EX_H
+#define EX_H
 
-// autodiff include
+
+#include "utils.hpp"
+
 #include <autodiff/forward/dual.hpp>
 #include <autodiff/forward/real.hpp>
-#include <autodiff/forward/real/eigen.hpp>
 using namespace autodiff;
-
-#define console std::cout
-
-
-
-
-
-
-
-
 
 void print_vec(const char* n, Eigen::VectorXd x) {
 
@@ -187,3 +179,40 @@ void eigen_map_buffer() {
 	print_vec("buffer", buffer);
 
 }
+
+VectorXreal f5(const VectorXreal& x, const VectorXreal& p, const real& q)
+{
+	return x * p.sum() * exp(q);
+}
+
+
+void ad_example_5() {
+
+	VectorXreal x(5);    // the input vector x with 5 variables
+	x << 1, 2, 3, 4, 5;  // x = [1, 2, 3, 4, 5]
+
+	VectorXreal p(3);    // the input parameter vector p with 3 variables
+	p << 1, 2, 3;        // p = [1, 2, 3]
+
+	real q = -2;         // the input parameter q as a single variable
+
+	VectorXreal F;       // the output vector F = f(x, p, q) evaluated together with Jacobian below
+
+	Eigen::MatrixXd Jx;
+	jacobian(f5, wrt(x), at(x, p, q), F, Jx);       // evaluate the function and the Jacobian matrix Jx = dF/dx
+	Eigen::MatrixXd Jp;
+	jacobian(f5, wrt(p), at(x, p, q), F, Jp);       // evaluate the function and the Jacobian matrix Jp = dF/dp
+	Eigen::MatrixXd Jq;
+	jacobian(f5, wrt(q), at(x, p, q), F, Jq);       // evaluate the function and the Jacobian matrix Jq = dF/dq
+	Eigen::MatrixXd Jqpx;
+	jacobian(f5, wrt(q, p, x), at(x, p, q), F, Jqpx); // evaluate the function and the Jacobian matrix Jqpx = [dF/dq, dF/dp, dF/dx]
+
+	std::cout << "F = \n" << F << std::endl;     // print the evaluated output vector F
+	std::cout << "Jx = \n" << Jx << std::endl;   // print the evaluated Jacobian matrix dF/dx
+	std::cout << "Jp = \n" << Jp << std::endl;   // print the evaluated Jacobian matrix dF/dp
+	std::cout << "Jq = \n" << Jq << std::endl;   // print the evaluated Jacobian matrix dF/dq
+	std::cout << "Jqpx = \n" << Jqpx << std::endl; // print the evaluated Jacobian matrix [dF/dq, dF/dp, dF/dx]
+
+}
+
+#endif // EX_H

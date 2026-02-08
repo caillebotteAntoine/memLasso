@@ -4,7 +4,7 @@
 
 #include "utils.hpp"
 
-#include "src/ValueHolder.hpp"
+#include "ValueHolder.hpp"
 #include <Eigen/Cholesky> // Ajouté pour LLT
 
 class IndividualParameters : ValueHolder {
@@ -21,7 +21,7 @@ public:
     void next(const int i) override;
 
     size_t length() const { return value.size(); }
-	Eigen::VectorXd get_value() const { return value; }
+    Eigen::VectorXd get_value() const { return value; }
 };
 
 autodiff::real logdet(const Eigen::Matrix<autodiff::real, Eigen::Dynamic, Eigen::Dynamic>& X);

@@ -76,6 +76,25 @@ struct ParameterView {
         return M;
     }
 
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>
+        cov(int n) {
+        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> C =
+            Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>::Zero(n, n);
+
+        for (int i = 0; i < n; ++i) {
+            C(i, i) = theta(offset++);
+        }
+
+        for (int i = 0; i < n; ++i) {
+            for (int j = i + 1; j < n; ++j) {
+                C(i, j) = theta(offset);
+                C(j, i) = theta(offset++);
+            }
+        }
+        return C;
+    }
+
+
     /**
  * @brief Extracts an upper triangular matrix with exponentiated diagonal.
  *

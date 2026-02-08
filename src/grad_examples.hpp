@@ -1,19 +1,20 @@
-// C++ includes
-#include <iostream>
+#pragma once
+#ifndef GRADEX_H
+#define GRADEX_H
+
+
+#include "utils.hpp"
+
 
 // autodiff include
 #include <autodiff/forward/dual.hpp>
 #include <autodiff/forward/real.hpp>
-#include <autodiff/forward/real/eigen.hpp>
 
-#include "src/ValueHolder.hpp"
+#include "ValueHolder.hpp"
 #include "ParameterView.hpp"
 
-#define console std::cout
-
-
 constexpr int P = 3;
-constexpr int N = 3;
+constexpr int N = 30;
 constexpr int J = 4;
 
 void gen_data(
@@ -194,3 +195,7 @@ void example_gradient1() {
 	console << "Jac = \n" << jacobian << std::endl;
 
 }
+
+
+
+#endif // GRADEX_H
