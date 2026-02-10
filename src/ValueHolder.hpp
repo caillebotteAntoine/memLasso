@@ -7,7 +7,6 @@
 std::vector<std::vector<int>>
 build_index_by_id(const std::vector<int>& id);
 
-using realvec = autodiff::VectorXreal;
 
 class ValueHolder {
 protected:

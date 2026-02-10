@@ -1,5 +1,7 @@
 #include "ValueHolder.hpp"
 
+using realvec = autodiff::VectorXreal;
+
 
 std::vector<std::vector<int>>
 build_index_by_id(const std::vector<int>& id)

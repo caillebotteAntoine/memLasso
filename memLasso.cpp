@@ -7,89 +7,50 @@ using namespace autodiff;
 #include "src/examples.hpp"
 #include "src/grad_examples.hpp"
 #include "src/ParameterView.hpp"
-#include "src/ValueHolder.hpp"
 
 #include "src/IndividualParameters.hpp"
 
-template<typename Fun>
+#include "src/Model.hpp"
+
+
 void GD(
-	const Fun& loss,
-	VectorXreal& theta,
-	std::unordered_map<std::string, std::unique_ptr<ValueHolder>>& holder,
-	std::vector<IndividualParameters>& parameters
+	Model& loss
 )
 {
-	autodiff::real value = 0.0;
-	Eigen::VectorXd grad(theta.size());
-	Eigen::VectorXd cumgrad2(theta.size());	
-	Eigen::MatrixXd jac;
-	grad.setZero();
+	Eigen::VectorXd cumgrad2(loss.theta().size());
 	cumgrad2.setZero();
 
-	VectorXreal prior_v;
-	Eigen::MatrixXd prior_jac;
-
-
 	console << "starting gradient descent !" << std::endl;
-	int max_iter = 200;
+	int max_iter = 1000;
 	for (int k = 0; k < max_iter; ++k) {
+		loss.Simulate();
+		loss.Compute();
 
-		jacobian(loss, wrt(theta), at(theta, holder, parameters), prior_v, prior_jac);
+		//print("grad", loss.grad());
 
-		grad.setZero();
-		jac = prior_jac;
-		//print("jac", jac);
-		for (int i = 0; i < N; i++) {
-			for (auto& pair : holder) {
-				pair.second->next(i);
-			}
-			
-			jac.row(i) += grad.transpose();
-		}
-		//print("jac", jac);
-
-		// Gradient descent update.
-		grad = jac.colwise().sum();
+		Eigen::VectorXd grad = loss.grad();
 		cumgrad2 += grad.array().pow(2).matrix();
 		Eigen::VectorXd adapted_lr = 1 / (cumgrad2.array().sqrt() + 1e-8);
 
-		console << "(" << float(k) / max_iter << ")"
-			<< "\n\t grad = " << grad.transpose() 
-			<< "\n\t precond = " << (adapted_lr.array() * grad.array()).matrix().transpose()
-			<< "\n\t theta = " << theta.transpose() << std::endl;
+		if (k % (max_iter/10) == 0) {
+			console << "(" << float(k) / max_iter << ")"
+				<< "\n\t loss = " << loss.loss().sum()
+				<< "\n\t grad = " << grad.transpose()
+				<< "\n\t precond = " << (adapted_lr.array() * grad.array()).matrix().transpose()
+				<< "\n\t theta = " << loss.theta().transpose() << std::endl;
+		}
 
-
-		double lr = 1.0;
-		theta += lr * (adapted_lr.array() * grad.array()).matrix();
+		double lr = 0.1;
+		loss.update_theta(lr * (adapted_lr.array() * grad.array()));
 	}
 
 	console << std::endl;
-	console << "likelihood = " << value << std::endl;
-	print("theta", theta);
-	print("jac", jac);
-	grad = jac.colwise().sum();
-	print("jac.colwise().sum()", grad );
+	loss.Compute();
+	print("likelihood", loss.loss().sum());
+	print("theta", loss.theta());
 }
 
 
-VectorXreal gaussian_test(
-	const VectorXreal& theta,
-	std::unordered_map<std::string, std::unique_ptr<ValueHolder>>& holder,
-	std::vector<IndividualParameters>& parameters
-)
-{
-	ParameterView<real> par(theta);
-	VectorXreal mean = par.vector(2);
-	MatrixXreal cov = par.cov(2);
-
-	auto out = LogGaussianDensity(
-		parameters,
-		mean,
-		cov
-	);
-
-	return out;
-}
 
 int main() {
 	//ad_example_1();
@@ -155,22 +116,27 @@ int main() {
 	//print_vec("X", X);
 	//print_vec("time", time);
 
+	autodiff::VectorXreal theta(2 + 3);
+	theta << 5.5, 2.1, 6.6, 1, 0.0;
+	Model loss(theta);
+
+
 	// ====================================================== //
 	auto index = build_index_by_id(N_mapping);
-	std::vector<IndividualParameters> parameters;
-	parameters.push_back(IndividualParameters(1.0, index));
-	parameters.push_back(IndividualParameters(2.0, index));
+	//std::vector<IndividualParameters> parameters;
+	loss.add_individual_parameter(1.0, index);
+	loss.add_individual_parameter(2.0, index);
+
+	//parameters.push_back(IndividualParameters(1.0, index));
+	//parameters.push_back(IndividualParameters(2.0, index));
 
 	// ====================================================== //
 
-	std::unordered_map<std::string, std::unique_ptr<ValueHolder>> holder;
 
-	add(holder, "X", X);
-	add(holder, "y", y, N_mapping);
-	add(holder, "time", time, N_mapping);
+	loss.AddData("X", X);
+	loss.AddData("y", y, N_mapping);
+	loss.AddData("time", time, N_mapping);
 
-	autodiff::VectorXreal theta(2+3);
-	theta << 0, 0, 1, 1, 0.0;
 
 	//autodiff::VectorXreal value;
 	//Eigen::VectorXd grad(theta.size());
@@ -186,7 +152,10 @@ int main() {
 
 	//console << std::endl;
 	// ====================================================== //
-	GD(gaussian_test, theta, holder, parameters);
+
+
+	GD(loss);
+	theta = loss.theta();
 
 	ParameterView<real> par(theta);
 	VectorXreal mean = par.vector(2);

@@ -1,16 +1,23 @@
-#include "individualParameters.hpp"
-	
+#include "IndividualParameters.hpp"
+#include "Model.hpp"
+#include <Eigen/Cholesky> 
 
 using autodiff::VectorXreal;
 using autodiff::real;
 using autodiff::MatrixXreal;
 
+size_t IndividualParameters::total_id = 0;
+
 IndividualParameters::IndividualParameters(
+	Model* model,
 	double x,
 	std::vector<std::vector<int>> individual_mapping
-):
-	value(RandomGenerator::Gaussian(individual_mapping.size(), x, x))
-	//value(Eigen::VectorXd::Constant(individual_mapping.size(), x))
+) :
+	value(RandomGenerator::Gaussian(individual_mapping.size(), x, x)),
+	n_acceptance(0),
+	proposal_sd(10.0),
+	_model(model),
+	id(total_id++)
 {
 	data.resize(0);
 	console << "mean = " << value.mean() << ", var = " << value.array().square().mean() - std::pow(value.mean(), 2) << std::endl;
@@ -21,6 +28,9 @@ IndividualParameters::IndividualParameters(
 		data.push_back(Eigen::VectorXd(ni).setConstant(value[i]));
 		//std::cout << "data[" << i << "] (size = " << sizes.back() << ") = " << data.back().transpose() << std::endl;
 	}
+
+	logger.open("ind_param_" + std::to_string(id) + ".csv", individual_mapping.size());
+	logger.log(value);
 
 	next(0);
 }
@@ -49,20 +59,16 @@ autodiff::real logdet(const Eigen::Matrix<autodiff::real, Eigen::Dynamic, Eigen:
 }
 
 VectorXreal LogGaussianDensity(
-	std::vector<IndividualParameters>& parameters,
+	const Eigen::MatrixXd& x,
 	const VectorXreal& mean,
 	const MatrixXreal& cov
 ) {
-	size_t N = parameters.begin()->length();
-	size_t D = mean.size();
-
-	Eigen::MatrixXd x(N, D); // shape = (N,D)
-	for (size_t i = 0; i < parameters.size(); ++i) {
-		x.col(i) = parameters[i].get_value(); // shape = (N,1)
-	}
-
+	size_t D = x.cols();
 	MatrixXreal diff = x.rowwise() - mean.transpose(); // shape = (N,D)
-	//print("x - mean", diff);
+	#ifdef DEBUG
+		//print("x - mean", diff);
+	#endif // DEBUG
+
 
 	Eigen::LLT<MatrixXreal> llt(cov);
 
@@ -91,4 +97,62 @@ VectorXreal LogGaussianDensity(
 	//print("log_density", log_density);
 
 	return log_density;
+}
+
+void IndividualParameters::propose() {
+	value += RandomGenerator::Gaussian(value.size(), 0.0, proposal_sd);
+	_model->have_to_be_updated();
+}
+void IndividualParameters::set_value(const Eigen::VectorXd &x) {
+	value = x;
+	_model->have_to_be_updated();
+}
+
+void IndividualParameters::simulate()
+{
+	int N = value.size();
+	Eigen::VectorXd current_data = value;
+	_model->Compute();
+	auto current_score = _model->loss();
+
+	//print("current", value);
+	propose();
+	//print("proposal", value);
+
+	_model->Compute();
+	auto proposal_score = _model->loss();
+
+	Eigen::VectorXd log_u = RandomGenerator::Uniform(N, 0.0, 1.0).array().log();
+	auto acceptance_mask = (proposal_score - current_score).array() > log_u.array();
+	set_value(acceptance_mask.select(value, current_data));
+
+	//console << "current_score = " << current_score.transpose() << std::endl;
+	//console << "proposal_score = " << proposal_score.transpose() << std::endl;
+	//console << "n_acceptance" << n_acceptance << std::endl;
+	logger.log(value);
+
+	n_acceptance += acceptance_mask.cast<int>().sum();
+	n_iterations++;
+	adapt_proposal_variance();
+
+}
+
+void IndividualParameters::adapt_proposal_variance()
+{
+	//if (n_iterations == 0 || n_iterations % adaptation_interval != 0) {
+		//return;
+	//}
+
+	double acceptance_rate = static_cast<double>(n_acceptance) / n_iterations;
+
+	double log_sd = std::log(proposal_sd);
+	log_sd += 0.05 * (acceptance_rate - 0.4);
+
+	proposal_sd = std::exp(log_sd);
+	proposal_sd = std::max(0.1, std::min(10.0, proposal_sd));
+
+	//console << "Adapted proposal_sd = " << proposal_sd << " (acceptance_rate = " << acceptance_rate << ")" << std::endl;
+
+
+	//n_acceptance = 0;
 }
