@@ -17,7 +17,6 @@ LazyData: true
 RoxygenNote: 7.3.3
 LinkingTo: 
     Rcpp,
-    RcppEigen,
-    RcppFastAD
+    RcppEigen
 Imports: 
     Rcpp

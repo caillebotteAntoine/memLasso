@@ -3,32 +3,12 @@
 #ifndef AST_H
 #define AST_H
 
-#include <autodiff/forward/real/eigen.hpp>
-
+#include "utils.hpp"
 #include "ValueHolder.hpp"
 
-#include <functional>
-#include <unordered_map>
-#include <string>
 
-#define console std::cout
-using autodiff::VectorXreal ;
+#define map_value_holder std::unordered_map<std::string, std::unique_ptr<ValueHolder>>
 
-
-
-struct Context {
-
-  //TODO : use id not string for performance
-    std::unordered_map<std::string, autodiff::real> params_ld;
-    std::unordered_map<std::string, autodiff::MatrixXreal> params_mat;
-    std::unordered_map<std::string, VectorXreal > params_hd;
-
-    std::unordered_map<std::string, std::unique_ptr<ValueHolder>> holder;
-};
-
-/*
-void print_context(const Context& ctx);
-*/
 
 struct Node {
   static int node_count;
@@ -36,25 +16,23 @@ struct Node {
 
   Node();
 
-  virtual VectorXreal eval(const Context& ctx) const = 0;
+  virtual autodiff::VectorXreal eval(const map_value_holder& data) const = 0;
   virtual ~Node() {}
 };
 
-//struct Constant : Node {
-//  double value;
-//  Constant(double v) : value(v) {}
-//
-//  template <class Derived>
-//  Expr<Derived>& (const Context& ctx) const override;
-//};
+struct Constant : Node {
+  double value;
+  Constant(double v) : value(v) {}
+
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
+};
 
 
 struct Variable : Node {
   std::string name;
   Variable(const std::string& n) : name(n) {}
 
-  template <class Derived>
-  VectorXreal eval(const Context& ctx);
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
 };
 
 
@@ -86,39 +64,39 @@ struct BinaryOperator : Node {
 //=============== Operators =====================//
 struct Add : BinaryOperator {
   Add(Node* l, Node* r) : BinaryOperator(l,r) {}
-  VectorXreal eval(const Context& ctx) const override;
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
 };
 
 struct Sub : BinaryOperator {
   Sub(Node* l, Node* r) : BinaryOperator(l, r) {}
-  VectorXreal eval(const Context& ctx) const override;
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
 };
 
 struct Neg : UnaryOperator {
   Neg(Node* c) : UnaryOperator(c) {}
-  VectorXreal eval(const Context& ctx) const override;
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
 };
 
 struct Mul : BinaryOperator {
   Mul(Node* l, Node* r) : BinaryOperator(l, r) {}
-  VectorXreal eval(const Context& ctx) const override;
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
 };
 
 struct Div : BinaryOperator {
   Div(Node* l, Node* r) : BinaryOperator(l, r) {}
-  VectorXreal eval(const Context& ctx) const override;
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
 };
 
 
 //=============== Functions =====================//
 struct Exp : UnaryOperator {
   Exp(Node* c) : UnaryOperator(c) {}
-  VectorXreal eval(const Context& ctx) const override;
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
 };
 
 struct Log : UnaryOperator {
   Log(Node* c) : UnaryOperator(c) {}
-  VectorXreal eval(const Context& ctx) const override;
+  autodiff::VectorXreal eval(const map_value_holder& data) const override;
 };
 
 

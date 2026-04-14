@@ -13,59 +13,83 @@ protected:
 	Eigen::VectorXd buffer;
 
 public:
+	//default
 	ValueHolder() : buffer(0) {};
+	// copy constructor
+	ValueHolder(const ValueHolder& other) : buffer(other.buffer) {};
+	// move constructor
+	ValueHolder(ValueHolder&& other) noexcept
+		: buffer(std::move(other.buffer)) 
+	{};
+	// copy assignment operator
+	ValueHolder& operator=(const ValueHolder& other) {
+		if (this != &other) {
+			buffer = other.buffer;
+		}
+		return *this;
+	};
+	// move assignment operator
+	ValueHolder& operator=(ValueHolder&& other) noexcept {
+		if (this != &other) {
+			buffer = std::move(other.buffer);
+		}
+		return *this;
+	};
+
 	virtual ~ValueHolder() {};
 
-	virtual void next(const int i) = 0;
-	const Eigen::VectorXd& view() const { return buffer; }
-
+	virtual void next(const size_t i) = 0;
+	const Eigen::VectorXd& view_on_i() const { return buffer; }
 };
 
-
-
-// Specializations for constant values
-template<class ValueType>
-class ConstantHolder : public ValueHolder {};
-
-template<>
-class ConstantHolder<Eigen::VectorXd> : public ValueHolder {
+class ConstantHolder : public ValueHolder {
 private:
-	std::vector <Eigen::VectorXd> data;
-	std::vector<int> row_map;
+	std::vector<Eigen::VectorXd> data;
 
 public:
+	// default
+	
+	// copy constructor
+	ConstantHolder(const ConstantHolder& other) : 
+		ValueHolder(other), 
+		data(other.data) 
+	{};
+	// move constructor
+	ConstantHolder(ConstantHolder&& other) noexcept
+		: ValueHolder(std::move(other)),
+		  data(std::move(other.data)) 
+	{};
+	// copy assignment operator
+	ConstantHolder& operator=(const ConstantHolder& other) {
+		if (this != &other) {
+			ValueHolder::operator=(other);
+			data = other.data;
+		}
+		return *this;
+	};
+	// move assignment operator
+	ConstantHolder& operator=(ConstantHolder&& other) noexcept {
+		if (this != &other) {
+			ValueHolder::operator=(std::move(other));
+			data = std::move(other.data);
+		}
+		return *this;
+	};
+
+
 	ConstantHolder(
 		Eigen::VectorXd& d,
-		const std::vector<int>& mapping);
+		std::vector<std::vector<int>>& mapping);
 
-	void next(const int i) override {
-		assert(i >= 0 && i < data.size());
+	ConstantHolder(Eigen::MatrixXd& d);
+
+	~ConstantHolder() {};
+
+	void next(const size_t i) override {
+		assert(i < data.size());
 		buffer = data[i];
-	}
+	};
 
 };
-
-
-template<>
-class ConstantHolder<Eigen::MatrixXd> : public ValueHolder {
-private:
-	Eigen::MatrixXd data;
-
-public:
-	ConstantHolder(
-		Eigen::MatrixXd& d)
-		:
-		data(d)
-	{
-		next(0);
-	}
-
-	void next(const int i) override {
-		assert(i >= 0 && i < data.rows());
-		buffer = data.row(i);
-	}
-
-};
-
 
 #endif // VHOLDER_H

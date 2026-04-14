@@ -1,131 +1,220 @@
-
 #pragma once
 #ifndef PVIEW_H
 #define PVIEW_H
+
+#include <map>
 
 #include "utils.hpp"
 
 #include <autodiff/forward/real/eigen.hpp>
 using namespace autodiff;
 
+enum ParameterType { SCALAR, VECTOR, MATRIX, COV, UPPER_TRIANGULAR };
+
+struct ParameterPosition {
+    ParameterType type;
+    size_t offset;
+    size_t nrow;
+    size_t ncol;
+
+    ParameterPosition(ParameterType type, size_t offset, size_t nrow = 0, size_t ncol = 0) :
+		type(type),
+        offset(offset),
+        nrow(nrow), ncol(ncol) {}
+};
+
+template<typename T>
+T Softplus(T x) {
+    return autodiff::detail::log( 1.0 + ::detail::exp(x));
+}
+
+
+template<typename T>
+Eigen::Matrix<T, Eigen::Dynamic, 1>
+InitializeTheta(const std::map<std::string, ParameterPosition>& parameter_map)
+{
+    size_t total_size = 0;
+    for (const auto& [name, pos] : parameter_map) {
+        size_t param_size = 0;
+        switch (pos.type) {
+        case ParameterType::SCALAR:
+            param_size = 1;
+            break;
+        case ParameterType::VECTOR:
+            param_size = pos.nrow;
+            break;
+        case ParameterType::MATRIX:
+            param_size = pos.nrow * pos.ncol;
+            break;
+        case ParameterType::COV:
+            param_size = pos.nrow + (pos.nrow * (pos.nrow - 1)) / 2;
+            break;
+        case ParameterType::UPPER_TRIANGULAR:
+            param_size = pos.nrow + (pos.nrow * (pos.nrow - 1)) / 2;
+            break;
+        }
+        total_size = std::max(total_size, pos.offset + param_size);
+    }
+
+    Eigen::Matrix<T, Eigen::Dynamic, 1> theta(total_size);
+    theta.setZero();
+
+    for (const auto& [name, pos] : parameter_map) {
+        size_t offset = pos.offset;
+
+        switch (pos.type) {
+        case ParameterType::SCALAR:
+            theta(offset) = T(2.0);
+            break;
+
+        case ParameterType::VECTOR:
+            for (size_t i = 0; i < pos.nrow; ++i) {
+                theta(offset + i) = T(2.0);
+            }
+            break;
+
+        case ParameterType::MATRIX:
+            if (pos.nrow == pos.ncol) {
+                for (size_t i = 0; i < pos.nrow; ++i) {
+                    theta(offset + i * pos.ncol + i) = T(2.0);
+                }
+            }
+            break;
+
+        case ParameterType::COV:
+            for (size_t i = 0; i < pos.nrow; ++i) {
+                theta(offset++) = T(2.0);// T(std::log(std::exp(1.0) - 1.0)); //Softplus^-1
+            }
+            for (size_t i = 0; i < pos.nrow; ++i) {
+                for (size_t j = i + 1; j < pos.nrow; ++j) {
+                    theta(offset++) = T(0.0);
+                }
+            }
+            break;
+
+        case ParameterType::UPPER_TRIANGULAR:
+            for (size_t i = 0; i < pos.nrow; ++i) {
+                theta(offset++) = T(0.0);
+            }
+            for (size_t i = 0; i < pos.nrow; ++i) {
+                for (size_t j = i + 1; j < pos.nrow; ++j) {
+                    theta(offset++) = T(0.0);
+                }
+            }
+            break;
+        }
+    }
+
+    return theta;
+}
+
 template <typename T>
 struct ParameterView {
-    const Eigen::Matrix<T, Eigen::Dynamic, 1>& theta;
-    int offset = 0;
 
-    /**
-     * @brief Constructor initializing the view with a parameter vector.
-     *
-     * @param theta_ Reference to the parameter vector to parse
-     */
-    ParameterView(const Eigen::Matrix<T, Eigen::Dynamic, 1>& theta_)
-        : theta(theta_) {
+    const Eigen::Matrix<T, Eigen::Dynamic, 1>& _theta;
+    const std::map<std::string, ParameterPosition>& _parameter_map;
+
+    ParameterView(
+        const Eigen::Matrix<T, Eigen::Dynamic, 1>& theta,
+        const std::map<std::string, ParameterPosition>& parameter_map
+    ) :
+        _theta(theta),
+        _parameter_map(parameter_map)
+    {
     }
 
-    /**
-     * @brief Extracts a scalar from the parameter vector.
-     *
-     * This method reads a single element at the current position and increments
-     * the offset by 1.
-     *
-     * @return The scalar at the current position
-     */
-    T scalar() {
-        return theta(offset++);
+    void CheckParemeterArg(ParameterType type, std::string parameter_name)
+    {
+		if (!_parameter_map.count(parameter_name))
+        {
+            throw std::runtime_error("Parameter '" + parameter_name + "' not found in the parameter map."); 
+        } 
+        if (_parameter_map.at(parameter_name).type != type) 
+        { 
+            throw std::runtime_error("Parameter '" + parameter_name + "' is not of type " + std::to_string(type) + "."); 
+        }
     }
 
-    /**
-     * @brief Extracts a vector from the parameter vector.
-     *
-     * Creates a mapped view (Eigen::Map) over n consecutive elements of the
-     * parameter vector, then increments the offset by n.
-     *
-     * @param n Number of elements in the vector to extract
-     * @return A constant Eigen::Map view over the extracted vector
-     */
+
+    T scalar(std::string parameter_name) {
+		CheckParemeterArg(ParameterType::SCALAR, parameter_name);
+        return _theta(_parameter_map.at(parameter_name).offset);
+    }
+
     Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, 1>>
-        vector(int n) {
+    vector(std::string parameter_name) {
+		CheckParemeterArg(ParameterType::VECTOR, parameter_name);
+
+        const ParameterPosition& para_info = _parameter_map.at(parameter_name);
+
         Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, 1>> v(
-            theta.data() + offset, n
+            _theta.data() + para_info.offset, 
+            para_info.nrow
         );
-        offset += n;
         return v;
     }
 
-
-    /**
-     * @brief Extracts a matrix from the parameter vector.
-     *
-     * Creates a mapped view (Eigen::Map) over nrow*ncol consecutive elements of
-     * the parameter vector, organized as a matrix with dimensions (nrow, ncol).
-     * The offset is incremented by nrow*ncol.
-     *
-     * @param nrow Number of rows in the matrix
-     * @param ncol Number of columns in the matrix
-     * @return A constant Eigen::Map view over the extracted matrix
-     *
-     * @note Elements are stored in column-major order (Eigen convention)
-     */
     Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>>
-        matrix(int nrow, int ncol) {
-        Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> M(
-            theta.data() + offset, nrow, ncol
-        );
+    matrix(std::string parameter_name) {
+		CheckParemeterArg(ParameterType::MATRIX, parameter_name);
 
-        offset += nrow * ncol;
+        const ParameterPosition& para_info = _parameter_map.at(parameter_name);
+
+        Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> M(
+            _theta.data() + para_info.offset,
+            para_info.nrow,
+            para_info.ncol
+        );
         return M;
     }
 
     Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>
-        cov(int n) {
-        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> C =
-            Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>::Zero(n, n);
+    cov(std::string parameter_name) {
+		CheckParemeterArg(ParameterType::COV, parameter_name);
 
-        for (int i = 0; i < n; ++i) {
-            C(i, i) = theta(offset++);
+        const ParameterPosition& para_info = _parameter_map.at(parameter_name);
+        size_t n = para_info.nrow;
+		size_t offset = para_info.offset;
+
+        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> C(n, n);
+        C.setZero();
+
+        for (size_t i = 0; i < n; ++i) {
+            C(i, i) = Softplus(_theta(offset++));
         }
 
-        for (int i = 0; i < n; ++i) {
-            for (int j = i + 1; j < n; ++j) {
-                C(i, j) = theta(offset);
-                C(j, i) = theta(offset++);
+        for (size_t i = 0; i < n; ++i) {
+            for (size_t j = i + 1; j < n; ++j) {
+                C(i, j) = _theta(offset);
+                C(j, i) = _theta(offset++);
             }
         }
         return C;
     }
 
-
-    /**
- * @brief Extracts an upper triangular matrix with exponentiated diagonal.
- *
- * Constructs an upper triangular matrix from the parameter vector. The number
- * of parameters needed is n*(n+1)/2 (diagonal + upper triangle).
- * Diagonal elements are exponentiated to ensure positivity.
- *
- * @param n Size of the square matrix (n×n)
- * @return An upper triangular matrix with exp(diagonal elements)
- *
- * @note Storage order: diagonal first, then row by row above diagonal
- *       Example for n=3: [diag0, diag1, diag2, (0,1), (0,2), (1,2)]
- */
     Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>
-        upper_triangular(int n) {
-        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> L =
-            Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>::Zero(n, n);
+    upper_triangular(std::string parameter_name) {
+		CheckParemeterArg(ParameterType::UPPER_TRIANGULAR, parameter_name);
 
-        for (int i = 0; i < n; ++i) {
-            L(i, i) = autodiff::detail::exp(exp(theta(offset++)));
+        const ParameterPosition& para_info = _parameter_map.at(parameter_name);
+        size_t n = para_info.nrow;
+        size_t offset = para_info.offset;
+
+        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> L(n, n);
+        L.setZero();
+
+        for (size_t i = 0; i < n; ++i) {
+            L(i, i) = autodiff::detail::exp(_theta(offset++));
         }
 
-        for (int i = 0; i < n; ++i) {
-            for (int j = i + 1; j < n; ++j) {
-                L(i, j) = theta(offset++);
+        for (size_t i = 0; i < n; ++i) {
+            for (size_t j = i + 1; j < n; ++j) {
+                L(i, j) = _theta(offset++);
             }
         }
 
         return L;
     }
 };
-
 
 #endif // PVIEW_H

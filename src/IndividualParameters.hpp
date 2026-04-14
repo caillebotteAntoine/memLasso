@@ -3,63 +3,36 @@
 #define IPARAMETERS_H
 
 #include "utils.hpp"
-
 #include "ValueHolder.hpp"
-
-#include "CSVLogger.hpp"
-
-class Model;
 
 class IndividualParameters : public ValueHolder {
 private:
-	static size_t total_id;
-    size_t id;
-    std::vector <int> sizes;
-    Eigen::VectorXd value;
-    std::vector <Eigen::VectorXd> data;
-
-    int n_acceptance, n_iterations;
-    double proposal_sd;
-	Model* _model = nullptr;
-
-    void propose();
-    void set_value(const Eigen::VectorXd& x);
-
-    CSVLogger logger;
+    Eigen::Map<Eigen::VectorXd> value;
+    std::vector <Eigen::Index> sizes;
 
 public:
-    // Interdire la copie
-    IndividualParameters(const IndividualParameters&) = delete;
-    IndividualParameters& operator=(const IndividualParameters&) = delete;
-
-    // Permettre le déplacement
-    IndividualParameters(IndividualParameters&&) = default;
-    IndividualParameters& operator=(IndividualParameters&&) = default;
-
     IndividualParameters(
-        Model* model,
-        double x,
-        std::vector<std::vector<int>> individual_mapping);
+	    double* x,
+        std::vector<std::vector<int>>& individual_mapping
+    ) :
+        value(x, individual_mapping.size())
+    {
+        for (size_t i = 0; i < individual_mapping.size(); ++i) {
+            Eigen::Index ni = individual_mapping[i].size();
+            sizes.push_back(ni);
+        }
+        next(0);
+    }
 
-    ~IndividualParameters() { _model = nullptr; };
+    ~IndividualParameters() {};
 
-    void next(const int i) override;
+    void next(const size_t i) override {
+        assert(i < sizes.size());
+        buffer = Eigen::VectorXd::Constant(sizes[i], value[i]);
+    }
 
-    void simulate();
-    void adapt_proposal_variance();
-
-    size_t length() const { return value.size(); }
-    const Eigen::VectorXd& get_value() const { return value; }
+    void Simulate();
 
 };
-
-autodiff::real logdet(const Eigen::Matrix<autodiff::real, Eigen::Dynamic, Eigen::Dynamic>& X);
-
-// https://en.wikipedia.org/wiki/Multivariate_normal_distribution
-autodiff::VectorXreal LogGaussianDensity(
-    const Eigen::MatrixXd& x,
-    const autodiff::VectorXreal& mean,
-    const autodiff::MatrixXreal& cov
-);
 
 #endif // IPARAMETERS_H

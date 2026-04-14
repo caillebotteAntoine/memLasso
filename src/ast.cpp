@@ -1,106 +1,100 @@
 
 #include "ast.hpp"
 
-
-/*
-void print_context(const Context& ctx)
-{
-    console << "Parameters:" << std::endl;
-    for (const auto& p : ctx.params) {
-        console << "  " << p.first << " : " << p.second.transpose() << std::endl;
-    }
-    console << "Data (" << ctx.size << "):" << std::endl;
-    for (const auto& d : ctx.data) {
-        console << "  " << d.first << " : " << d.second.transpose() << std::endl;
-    }
-}*/
+using autodiff::VectorXreal;
 
 int Node::node_count = 0;
 
 Node::Node() : id(node_count++) {}
 
+//#define NODE_VERBATIM
 
-/*
-VectorXreal Constant::eval(const Context& ctx) const {
+
+VectorXreal Constant::eval(const map_value_holder& data) const {
 
     // console << value << "(" << id << ")" << std::endl;
 
-    return VectorXreal::Constant(ctx.size, value);
+    size_t size = data.begin()->second->view_on_i().size();
+    return VectorXreal::Constant(size, value);
 }
-*/
 
-template <class Derived>
-VectorXreal Variable::eval(const Context& ctx) {
+
+VectorXreal Variable::eval(const map_value_holder& data) const {
     // TODO : remove check for performance
-    /*
-    if (ctx.params_ld.count(name))
-        return ctx.params_ld.at(name).v();
+    if (data.count(name)){
+        #ifdef NODE_VERBATIM
+        print(name, data.at(name)->view_on_i());
+        #endif // NODE_VERBATIM
 
-    if (ctx.params_mat.count(name))
-        return ctx.params_mat.at(name).v();
-
-    if (ctx.params_hd.count(name))
-        return ctx.params_hd.at(name).v();
-    */
-
+        return data.at(name)->view_on_i();
+    }
     throw std::runtime_error("Unknown variable: " + name);
 }
 
 
-VectorXreal Add::eval(const Context& ctx) const  {
-    VectorXreal left_val = left->eval(ctx);
-    VectorXreal right_val = right->eval(ctx);
+VectorXreal Add::eval(const map_value_holder& data) const  {
+    VectorXreal left_val = left->eval(data);
+    VectorXreal right_val = right->eval(data);
 
-    // console << left_val.transpose() << "(" << left->id << ") + ";
-    // console << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    #ifdef NODE_VERBATIM
+    console << left_val.transpose() << "(" << left->id << ") + ";
+    console << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    #endif // NODE_VERBATIM
 
     return left_val + right_val;
 }
 
 
-VectorXreal Sub::eval(const Context& ctx) const  {
-    VectorXreal left_val = left->eval(ctx);
-    VectorXreal right_val = right->eval(ctx);
+VectorXreal Sub::eval(const map_value_holder& data) const  {
+    VectorXreal left_val = left->eval(data);
+    VectorXreal right_val = right->eval(data);
 
-    // console << left_val.transpose() << "(" << left->id << ") - ";
-    // console << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    #ifdef NODE_VERBATIM
+    console << left_val.transpose() << "(" << left->id << ") - ";
+    console << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    #endif // NODE_VERBATIM
 
     return left_val - right_val;
 }
 
 
-VectorXreal Neg::eval(const Context& ctx) const  {
-    VectorXreal child_val = child->eval(ctx);
+VectorXreal Neg::eval(const map_value_holder& data) const  {
+    VectorXreal child_val = child->eval(data);
     return -child_val;
 }
 
 
-VectorXreal Mul::eval(const Context& ctx) const  {
-    VectorXreal left_val = left->eval(ctx);
-    VectorXreal right_val = right->eval(ctx);
+VectorXreal Mul::eval(const map_value_holder& data) const  {
+    VectorXreal left_val = left->eval(data);
+    VectorXreal right_val = right->eval(data);
 
-    // console << left_val.transpose() << "(" << left->id << ") * ";
-    // console << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    #ifdef NODE_VERBATIM
+    console << left_val.transpose() << "(" << left->id << ") * ";
+    console << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    #endif // NODE_VERBATIM
 
     auto output = left_val.array() * right_val.array();// Hadamard
     return output.matrix();
 }
 
 
-VectorXreal Div::eval(const Context& ctx) const  {
-    VectorXreal left_val = left->eval(ctx);
-    VectorXreal right_val = right->eval(ctx);
+VectorXreal Div::eval(const map_value_holder& data) const  {
+    VectorXreal left_val = left->eval(data);
+    VectorXreal right_val = right->eval(data);
 
-    // console << left_val.transpose() << "(" << left->id << ") / ";
-    // console << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    #ifdef NODE_VERBATIM
+    console << left_val.transpose() << "(" << left->id << ") / ";
+    console << right_val.transpose() << "(" << right->id << ")" << std::endl;
+    #endif // NODE_VERBATIM
+
     auto output = left_val.array() / right_val.array();
     return output.matrix();
 }
 
 
 
-VectorXreal Exp::eval(const Context& ctx) const  {
-    VectorXreal child_val = child->eval(ctx);
+VectorXreal Exp::eval(const map_value_holder& data) const  {
+    VectorXreal child_val = child->eval(data);
 
     auto output = child_val.array().exp();
     return output.matrix();
@@ -108,8 +102,8 @@ VectorXreal Exp::eval(const Context& ctx) const  {
 
 
 
-VectorXreal Log::eval(const Context& ctx) const  {
-    VectorXreal child_val = child->eval(ctx);
+VectorXreal Log::eval(const map_value_holder& data) const  {
+    VectorXreal child_val = child->eval(data);
 
     auto output = child_val.array().log();
     return output.matrix();

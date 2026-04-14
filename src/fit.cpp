@@ -1,15 +1,13 @@
 
-#include "do_it.hpp"
+#include "fit.hpp"
 
 using namespace Rcpp;
 
+#include "IndividualParameters.hpp"
+#include "Model.hpp"
+#include "ModelBuilder.hpp"
+#include "algorithm.hpp"
 
-int do_it(const int i)
-{
-  return i*i;
-}
-
-/*
 Node* parse_expr(SEXP expr) {
   if (Rf_isNumeric(expr)) {
     // Rcpp::Rcout << "Processing NUMERIC expression : " << REAL(expr)[0] << std::endl;
@@ -71,24 +69,33 @@ Node* parse_expr(SEXP expr) {
   stop("Element is not LANGSXP, SYMBOL or NUMERIC");
 }
 
+
+
 NumericVector optimize_dsl(
     SEXP expr,
     List data,
     List params,
+    NumericVector id_mapping,
     int n_iter
 ) {
-  Node* ast = parse_expr(expr);
+  Node* root = parse_expr(expr);
 
-  Context ctx;
+  std::vector<int> mapping = Rcpp::as<std::vector<int>>(id_mapping);
+  auto index = build_index_by_id(mapping);
+  Rcpp::Rcout << "Index created of size = " << index.size() << " !" << std::endl;
+
+  ModelBuilder builder(index);
+
+  // add data to the model
   CharacterVector names = data.names();
   for (int i = 0; i < data.size(); ++i) {
     std::string key = Rcpp::as<std::string>(names[i]);
 
     // Rcpp::Rcout << "Data : " << key << std::endl;
     NumericVector d = data[i];
-    //TODO:check if data vectors have same size
-    ctx.data[key] =   Rcpp::as<Eigen::VectorXd>(d);
-    ctx.size = ctx.data[key].size();
+    // TODO:check if data vectors have same size
+    Eigen::VectorXd dd = Rcpp::as<Eigen::VectorXd>(d);
+    builder.AddData(key, dd);
   }
 
   names = params.names();
@@ -97,38 +104,36 @@ NumericVector optimize_dsl(
 
     // Rcpp::Rcout << "Param : " << key << std::endl;
     NumericVector p = params[i];
-    ctx.params[key] =  Rcpp::as<Eigen::VectorXd>(p);
+    Eigen::VectorXd pp = Rcpp::as<Eigen::VectorXd>(p);
+    builder.AddIndividualParameter(key, pp);
   }
 
-  // print_context(ctx);
+  builder.AddParameter(ParameterType::VECTOR, "mean", params.size());
+  builder.AddParameter(ParameterType::COV, "cov", params.size(), params.size());
+  builder.AddParameter(ParameterType::SCALAR, "var_residuals", 1);
 
-  // Eigen::VectorXd x(3);
-  // x << 1.0, 2.0, 3.0;
-  // Eigen::VectorXd y(1);
-  // y << 2.0;
-  // // Rcpp::Rcout << x / y << std::endl;
-  // Rcpp::Rcout << x.cwiseQuotient(y) << std::endl;
-  // Rcpp::Rcout << x * y << std::endl;
-  // Rcpp::Rcout << x + y << std::endl;
 
-  // Rcpp::Rcout << "Starting evaluation" << std::endl;
-  // double result = ast->eval(ctx);
-  // NumericVector res(1);
-  // res[0] = result;
-  // ast->eval(ctx);
-  Eigen::VectorXd result;
-  for (int iter = 0; iter < n_iter; ++iter) {
-    result = ast->eval(ctx);
-  }
+  auto theta = builder.InitializeTheta();
+  builder.CheckParameterMap(theta);
+  Model* model = builder.Build(theta, root);
+  Rcpp::Rcout << "Model created !" << std::endl;
+
+  GradientDescent GD(model);
+  GD.Run();
+  //theta = model->theta();
+
+  // Eigen::VectorXd result;
+  // for (int iter = 0; iter < n_iter; ++iter) {
+    // result = ast->eval(ctx);
+  // }
   // Rcpp::Rcout <<  result.transpose() << std::endl;
   // Rcpp::Rcout << result.size() << std::endl;
-  NumericVector res(result.size());
-  // res = Rcpp::as<NumericVector>(result);
-  for (int i = 0; i < result.size(); ++i) {
-    res[i] = result[i];
+  NumericVector res(theta.size());
+  // cannot convert
+  // NumericVector res = Rcpp::as<NumericVector>(theta);
+  for (int i = 0; i < res.size(); ++i) {
+      res[i] = (double)(theta(i));
   }
   return res;
 }
-
-*/
 

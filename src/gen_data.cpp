@@ -1,5 +1,6 @@
 
 
+#include "CSVLogger.hpp"
 #include "grad_examples.hpp"
 
 void gen_data(
@@ -10,6 +11,9 @@ void gen_data(
 	Eigen::VectorXd& time
 ) {
 
+	constexpr int P = 3;
+	constexpr int N = 100;
+	constexpr int J = 5;
 
 	time.resize(N * J);
 	for (int i = 0; i < N; ++i) {
@@ -28,8 +32,6 @@ void gen_data(
 
 	Eigen::VectorXd b = RandomGenerator::Gaussian(N, 4.0, 2).array() + (X * beta).array();
 
-
-
 	y.resize(N * J);
 	y.setZero();
 
@@ -47,7 +49,7 @@ void gen_data(
 
 	y += RandomGenerator::Gaussian(N * J, 0.0, 1.0);
 
-	CSVLogger logger;
+	CSVLogger<Eigen::VectorXd> logger;
 	logger.open("data.csv", 5);
 	for (int i = 0; i < N * J; ++i) {
 		Eigen::VectorXd data(5);
@@ -55,57 +57,4 @@ void gen_data(
 		logger.log(data);
 	}
 }
-
-
-
-autodiff::VectorXreal m(
-	const autodiff::VectorXreal& a,
-	const autodiff::VectorXreal& b,
-	const autodiff::VectorXreal& ti
-) {
-
-	return a.array() + b.array() * ti.array();
-}
-
-
-autodiff::real likelihood(
-	//const VectorXreal& beta,
-	const autodiff::VectorXreal& theta,
-	//const VectorXreal& Xi,
-	const Eigen::VectorXd& yi,
-	const Eigen::VectorXd& ti,
-	const Eigen::VectorXd& a,
-	const Eigen::VectorXd& b
-) {
-	ParameterView<autodiff::real> par(theta);
-	/*console << " m eval " << std::endl;
-	print("a", a);
-	print("b", b);
-	print("ti", ti);
-	print("yi", yi);
-	console << std::endl;*/
-
-	double var_residuals = 1.0;
-
-	autodiff::VectorXreal yi_hat = m(a, b, ti);
-	autodiff::VectorXreal diffi = yi - yi_hat;
-	autodiff::VectorXreal loss =  diffi.array().pow(2) / var_residuals + log(2 * M_PI * var_residuals);
-
-	return -0.5 * loss.sum();
-}
-
-autodiff::real likelihood_warp(
-	const autodiff::VectorXreal& theta,
-	std::unordered_map<std::string, std::unique_ptr<ValueHolder>>& holder,
-	std::vector<IndividualParameters>& parameters
-)
-{
-	const Eigen::VectorXd& yi = holder.at("y")->view();
-	const Eigen::VectorXd& ti = holder.at("time")->view();
-	const Eigen::VectorXd& a = parameters[0].view();
-	const Eigen::VectorXd& b = parameters[1].view();
-
-	return likelihood(theta, yi, ti, a, b);
-}
-
 

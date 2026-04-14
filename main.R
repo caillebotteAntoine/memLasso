@@ -11,7 +11,10 @@ devtools::load_all(".")
 
 hello()
 
-do_it(3)
+
+
+
+
 
 
 data(trees)   # also used in help(lm)

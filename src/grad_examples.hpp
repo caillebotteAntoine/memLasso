@@ -8,9 +8,6 @@
 #include "ParameterView.hpp"
 #include "IndividualParameters.hpp"
 
-constexpr int P = 3;
-constexpr int N = 300;
-constexpr int J = 8;
 
 void gen_data(
 	Eigen::VectorXd& y,
@@ -39,8 +36,7 @@ autodiff::real likelihood(
 
 autodiff::real likelihood_warp(
 	const autodiff::VectorXreal& theta,
-	std::unordered_map<std::string, std::unique_ptr<ValueHolder>>& holder,
-	std::vector<IndividualParameters>& parameters
+	std::unordered_map<std::string, std::unique_ptr<ValueHolder>>& holder
 );
 
 #endif // GRADEX_H

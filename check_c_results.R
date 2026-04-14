@@ -9,6 +9,7 @@ require(nlme)
 
 set.seed(123)
 
+# ============================================================================ #
 
 data <- read.table("data.csv", sep = ";", dec = ".", header = T) %>%
   rename(Y = X0,
@@ -26,32 +27,143 @@ data %>%
   geom_line() +
   theme(legend.position = "null")
 
+# ============================================================================ #
 
-a <- read.table("ind_param_0.csv", sep = ";", dec = ".", header = T)
+fit <- nlme(Y ~ a + b *  time,
+            data = data,
+            fixed = a + b  ~ 1,
+            random = a + b ~ 1|id,
+            start = c(a = 1, b= 1)
+)
 
-head(a)
+fit
+VarCorr(fit)
 
-a %>% melt(id = "iteration") %>%
-  # mutate(value = value - rep(unique(data$a),max(iteration)+1))  %>%
-  # filter(iteration > 250) %>%
+InParams <- as.data.frame(t(t(ranef(fit)) + fixef(fit)))
 
-  ggplot(aes(iteration, value, col = variable)) +
+require(memLasso)
+devtools::load_all(".")
+
+
+optimize_dsl(
+  expr = quote(a + b *  time),
+  data = list(y = data$Y, time = data$time),
+  params = list(a = InParams$a, b = InParams$b),
+  id_mapping = data$id,
+  n_iter = 1
+)
+
+fixef(fit)
+
+# ============================================================================ #
+
+LoadLogIndParam <- function(k){
+  ind_para <- read.table(paste0("log_ind_param_", k, ".csv"),
+                         sep = ";", dec = ".", header = T) %>%
+    rename(proposal_sd = X0)
+
+  # head(ind_para) %>% print
+
+  gg <- ind_para %>% melt(id = c("iteration", "proposal_sd")) %>%
+    rename(X = value, id = variable) %>%
+    melt(id = c("iteration", "id")) %>%
+    # mutate(value = value - rep(unique(data$a),max(iteration)+1))  %>%
+    # filter(iteration > 250) %>%
+
+    ggplot(aes(iteration, value, col = id)) +
+    geom_line() +
+    theme(legend.position = "null") +
+    facet_wrap(~variable, nrow = 2)
+
+  print(gg)
+
+  x <- ind_para[nrow(ind_para),2:ncol(ind_para)] %>% t
+  print(c(mean(x), var(x)))
+  return(ind_para)
+}
+
+# ============================================================================ #
+
+ind_param_0 <- LoadLogIndParam(0)
+ind_param_1 <- LoadLogIndParam(1)
+
+a_hat = ind_param_0 %>%
+  filter(iteration == max(iteration)) %>%
+  select(-iteration, -proposal_sd) %>% as.numeric
+
+b_hat = ind_param_1 %>%
+  filter(iteration == max(iteration)) %>%
+  select(-iteration, -proposal_sd) %>% as.numeric
+
+data %>%
+  mutate(
+    a_hat = a_hat %>% rep(each = 5),
+    b_hat = b_hat %>% rep(each = 5),
+    Y_hat = a_hat + b_hat * time
+    )  %>%
+
+  ggplot(aes(time, Y - Y_hat, col = factor(id))) +
   geom_line() +
   theme(legend.position = "null")
 
-x <- a[nrow(a),2:ncol(a)] %>% t
-mean(x); var(x)
+
+# ============================================================================ #
+
+theta <- read.table("log_theta.csv", sep = ";", dec = ".", header = T) %>%
+  rename(
+    a = X0, b = X1,
+   Gamma2a = X2, Gamma2b = X3, Gammaab = X4,
+   sigma2 = X5
+   )
+
+theta %>% melt(id = "iteration") %>%
+
+  ggplot(aes(iteration, value, col = factor(variable))) +
+  geom_line()
+
+tail(theta)
+
+# ============================================================================ #
 
 
+theta <- read.table("log_theta.csv", sep = ";", dec = ".", header = T) %>%
+  rename(a = X0, b = X1, Gamma2a = X2, Gamma2b = X3, Gammaab = X4, sigma2 = X5)
+
+theta %>% melt(id = "iteration") %>%
+
+  ggplot(aes(iteration, value, col = factor(variable))) +
+  geom_line()
+
+tail(theta)
 
 
-par_ind1 <- read.table("ind_param_1.csv", sep = ";", dec = ".", header = T)
+# ============================================================================ #
 
-par_ind1 %>% melt(id = "iteration") %>%
 
-  ggplot(aes(iteration, value, col = variable)) +
+grad <- read.table("log_grad.csv", sep = ";", dec = ".", header = T) %>%
+  rename(a = X0, b = X1, Gamma2a = X2, Gamma2b = X3, Gammaab = X4, sigma2 = X5)
+
+grad %>% melt(id = "iteration") %>%
+
+  ggplot(aes(iteration, value, col = factor(variable))) +
   geom_line() +
-  theme(legend.position = "null")
+  facet_wrap(~variable, scale = "free")
 
-x <- par_ind1[nrow(par_ind1),2:ncol(par_ind1)] %>% t
-mean(x); var(x)
+grad[2:ncol(grad)] <- grad[2:ncol(grad)] %>% apply(2, function(x) x/cumsum(x))
+
+grad %>% melt(id = "iteration") %>%
+
+  ggplot(aes(iteration, value, col = factor(variable))) +
+  geom_line() +
+  facet_wrap(~variable, scale = "free")
+
+head(grad)
+
+
+
+
+
+
+
+
+

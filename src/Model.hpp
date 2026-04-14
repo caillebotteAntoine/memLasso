@@ -1,42 +1,48 @@
-// likelihood.hpp
 #pragma once
-#ifndef LIKELIHOOD_H
-#define LIKELIHOOD_H
+#ifndef MODEL_H
+#define MODEL_H
 
 #include "utils.hpp"
-#include "grad_examples.hpp"
 
+#include "CSVLogger.hpp"
+
+#include "Sampler.hpp"
+#include "ast.hpp"
+#include "ParameterView.hpp"
 
 class IndividualParameters;
 class ValueHolder;
+class Sampler;
 
 
 class Model {
 
 public:
-	Model(autodiff::VectorXreal theta_0) : _theta(theta_0) {};
+	Model(autodiff::VectorXreal theta_0, Node* root, size_t N) :
+		_N(N),
+		_D(0),
+		_root(root),
+		_theta(theta_0)
+	{
+	};
+
+	Model(
+		autodiff::VectorXreal theta_0, 
+		Node* root,
+		std::unordered_map<std::string, ConstantHolder>& data,
+		std::map<std::string, Eigen::VectorXd>& individuals_parameters,
+		std::map<std::string, ParameterPosition>& parameter_map,
+		std::vector<std::vector<int>>& mapping
+	);
+
 	~Model() {};
 
-	void Simulate();
+	void GibbsSamplerStep();
 
 	//log P(theta | data) = log P(theta) + log P(data | theta)
 	//							|          |
 	//					   _loss(i) + loss_i
 	void Compute();
-
-
-	void AddData(const char* name, Eigen::MatrixXd& value);
-
-	void AddData(
-		const char* name,
-		Eigen::VectorXd value,
-		const std::vector<int>& mapping
-	);
-
-	void add_individual_parameter(
-		double x,
-		std::vector<std::vector<int>> mapping
-	);
 
 
 	auto jac() const {
@@ -58,34 +64,40 @@ public:
 	}
 
 	auto theta() const { return _theta; }
-	void update_theta(const Eigen::VectorXd& update)
+	void UpdateTheta(const Eigen::VectorXd& update)
 	{
 		_theta += update; 
 		is_updated = false;
 	}
-	void have_to_be_updated() { is_updated = false; }
+	void HaveToBeUpdated() { is_updated = false; }
 
+	void Log() {
+		logger_theta.log_buffered(_theta);
+		logger_grad.log_buffered(_grad);
+		_sampler.Log();
+	}
 
 private:
+	size_t _N, _D;
+	Node* _root = nullptr;
+
 	std::unordered_map<std::string, std::unique_ptr<ValueHolder>> data;
-	std::vector<IndividualParameters> ind_parameters;
 
 	bool is_updated = false;
 
 	autodiff::VectorXreal _theta;
+	std::map<std::string, ParameterPosition> _parameter_map;
+	CSVLogger<autodiff::VectorXreal> logger_theta;
+
 	Eigen::MatrixXd _jac;
 	autodiff::VectorXreal _loss;
 	Eigen::VectorXd _grad;
+	CSVLogger<Eigen::VectorXd> logger_grad;
+
+	Sampler _sampler;
 
 
 
 };
 
-
-
-
-
-
-
-#endif // LIKELIHOOD_H
-
+#endif // MODEL_H
